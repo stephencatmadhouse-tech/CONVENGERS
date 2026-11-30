@@ -90,6 +90,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     executive: { bg: '#FFFFFF', text: '#7B4DFF', border: '#7B4DFF' },
     client: { bg: '#FFFFFF', text: '#7B4DFF', border: '#7B4DFF' },
     stakeholder: { bg: '#FFFFFF', text: '#7B4DFF', border: '#7B4DFF' },
+    talent: { bg: '#FFFFFF', text: '#C026D3', border: '#C026D3' },
   };
 
   const pendingCount = users.filter((u) => u.role === 'pending' || u.status === 'pending').length;
@@ -267,6 +268,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                   <option value="executive">Executive</option>
                                   <option value="client">Client Representative</option>
                                   <option value="stakeholder">Authorized Stakeholder</option>
+                                  <option value="talent">Actor / Actress</option>
                                 </optgroup>
                                 <option value="pending">Pending</option>
                               </select>

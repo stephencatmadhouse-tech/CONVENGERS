@@ -19,7 +19,7 @@
  *   - Missing information is reported as "Awaiting Information", never estimated.
  */
 
-import type { ActivityOverride, Character, ChecklistKey, Episode, EpisodeProduction, ProdClass, TeamRole } from '../types/index.ts';
+import type { ActivityOverride, AvailabilityResponse, Character, ChecklistKey, Episode, EpisodeProduction, ProdClass, TeamRole } from '../types/index.ts';
 import { RegisterActivity, linkedScopesForEpisode, episodeActivityId } from './register.ts';
 import { addDays, diffDays, isValidIso, monthRange, overlaps, todayIso } from './dates.ts';
 import { WORK_STOPPAGE_START, WORK_STOPPAGE_END, toIsoDate } from '../utils/calculations.ts';
@@ -123,7 +123,19 @@ export interface PPEpisode {
   director?: string;
   directorConfirmed: boolean;
   team: { role: TeamRole; label: string; name?: string; confirmed: boolean; required: boolean }[];
-  cast: { id: string; name: string; role?: string; availability: 'Available' | 'Pending' | 'Unavailable' }[];
+  cast: {
+    id: string;
+    name: string;
+    actor?: string;
+    role?: string;
+    availability: 'Available' | 'Pending' | 'Unavailable';
+    /** The talent's own latest answer (from the availability responses), when given. */
+    response?: { status: 'Available' | 'Unavailable' | 'Adjustment requested'; note?: string; start?: string; end?: string; at: string };
+  }[];
+  /** Release target from the episode record. */
+  release?: string;
+  callTime?: string;
+  productionNotes?: string;
   target?: Range;
   original?: Range;
   projected?: Range & { commitment: string };
@@ -184,8 +196,10 @@ export interface PortalProduction {
   today: string;
   episodes: PPEpisode[];
   milestones: PPMilestone[];
-  characters: { id: string; name: string }[];
+  characters: { id: string; name: string; actor?: string }[];
   alerts: PPAlert[];
+  /** Production & Content Calendar data (production events, every character, reminder days). */
+  calendar?: import('./contentCalendar.ts').CalendarContent;
 }
 
 export interface ProductionInput {
@@ -193,6 +207,8 @@ export interface ProductionInput {
   characters: Character[];
   register: RegisterActivity[];
   records: EpisodeProduction[];
+  /** Talent availability responses (the actor's own confirmations). */
+  responses?: AvailabilityResponse[];
   /** Activity overrides — target-date revision history recorded by every module. */
   overrides?: Record<string, ActivityOverride>;
   today?: string;
@@ -309,6 +325,7 @@ export function buildProduction(input: ProductionInput): PortalProduction {
   const ms = constructionMilestones(input.register, today);
   const msById = new Map(ms.map((m) => [m.id, m]));
   const regById = new Map(input.register.map((r) => [r.id, r]));
+  const resp = new Map((input.responses || []).filter((r) => r.targetType === 'episode').map((r) => [r.id, r]));
 
   const episodes: PPEpisode[] = [...input.episodes]
     .sort((a, b) => a.number - b.number)
@@ -382,7 +399,21 @@ export function buildProduction(input: ProductionInput): PortalProduction {
       const cast = (e.characters || [])
         .map((id) => chars.get(id))
         .filter((c): c is Character => !!c)
-        .map((c) => ({ id: c.id, name: c.name, role: rec.cast?.[c.id]?.role || undefined, availability: rec.cast?.[c.id]?.availability || 'Pending' }));
+        .map((c) => {
+          const team = rec.cast?.[c.id];
+          const r = resp.get(`${c.id}__${e.id}`);
+          // the most recent answer wins: the talent's own response, or the production team's entry
+          let availability: 'Available' | 'Pending' | 'Unavailable' = team?.availability || 'Pending';
+          if (r && (!team?.at || r.at >= team.at)) availability = r.status === 'Available' ? 'Available' : r.status === 'Unavailable' ? 'Unavailable' : 'Pending';
+          return {
+            id: c.id,
+            name: c.name,
+            ...(c.actor?.trim() ? { actor: c.actor.trim() } : {}),
+            role: team?.role || undefined,
+            availability,
+            ...(r ? { response: { status: r.status, at: r.at, ...(r.note ? { note: r.note } : {}), ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}) } } : {}),
+          };
+        });
       const castOk = cast.length > 0 && cast.every((c) => c.availability === 'Available');
       const team = TEAM_ROLES.map((t) => ({
         role: t.id,
@@ -500,11 +531,14 @@ export function buildProduction(input: ProductionInput): PortalProduction {
         moved,
         history,
         episodeStatus: e.status,
+        ...(isValidIso(e.releaseDate) ? { release: e.releaseDate } : {}),
+        ...(rec.callTime ? { callTime: rec.callTime } : {}),
+        ...(rec.productionNotes?.trim() ? { productionNotes: rec.productionNotes.trim() } : {}),
       };
     });
 
   const usedChars = new Set(episodes.flatMap((e) => e.cast.map((c) => c.id)));
-  const characters = input.characters.filter((c) => usedChars.has(c.id)).map((c) => ({ id: c.id, name: c.name }));
+  const characters = input.characters.filter((c) => usedChars.has(c.id)).map((c) => ({ id: c.id, name: c.name, ...(c.actor?.trim() ? { actor: c.actor.trim() } : {}) }));
   const prod: PortalProduction = { asOf, today, episodes, milestones: ms, characters, alerts: [] };
   prod.alerts = productionAlerts(prod);
   return prod;
@@ -783,7 +817,7 @@ export function characterProfiles(p: PortalProduction) {
 const PLACE_STOP = new Set(['and', 'city', 'site', 'the', 'set', 'location', 'studio', 'house', 'shoot']);
 const placeWords = (loc?: string) => new Set((loc || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !PLACE_STOP.has(w)));
 /** Two locations are treated as the same place when either is missing or they share a place name (e.g. "Tagaytay"). */
-function samePlace(a?: string, b?: string): boolean {
+export function samePlace(a?: string, b?: string): boolean {
   const x = placeWords(a);
   const y = placeWords(b);
   if (!x.size || !y.size) return true;

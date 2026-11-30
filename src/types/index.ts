@@ -24,6 +24,7 @@ export type UserRole =
   | 'executive'
   | 'client'
   | 'stakeholder'
+  | 'talent'
   | 'pending';
 export type UserStatus = 'active' | 'pending' | 'revoked';
 
@@ -170,6 +171,29 @@ export interface Character {
   id: string;
   name: string;
   createdAt: string;
+  /** Actor / actress playing the character (optional). */
+  actor?: string;
+  /** Sign-in email of the actor / actress — lets them confirm their own availability (optional, lowercase). */
+  talentEmail?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+/** Talent availability response — one per character per schedule (or a blocked date range). */
+export interface AvailabilityResponse {
+  id: string; // `${characterId}__${targetId}`
+  characterId: string;
+  targetType: 'episode' | 'event' | 'dates';
+  targetId: string;
+  status: 'Available' | 'Unavailable' | 'Adjustment requested';
+  note?: string;
+  /** Requested alternative dates (adjustment) or the unavailable period (dates). */
+  start?: string;
+  end?: string;
+  by: string;
+  byEmail: string;
+  at: string;
+  history?: { at: string; status: string; note?: string; start?: string; end?: string; by: string }[];
 }
 
 export type Priority = 'Low' | 'Medium' | 'High' | 'Critical';
@@ -524,9 +548,41 @@ export interface CalendarEvent {
   publishedBy?: string;
   /** Schedule modification record: previous / updated date, editor and time. */
   history?: EventChange[];
+  // ---- Production & Content Calendar (optional, backward compatible) ----
+  /** Episode this activity belongs to (existing episode record ID). */
+  episodeId?: string;
+  /** Educational / content topic. */
+  topic?: string;
+  /** Characters taking part (existing character record IDs). */
+  characters?: string[];
+  director?: string;
+  coordinator?: string;
+  /** Call time HH:MM. */
+  callTime?: string;
+  /** Estimated duration, e.g. "4 hours". */
+  duration?: string;
+  /** Production notes shared with the signed-in production team, talent and stakeholders. */
+  productionNotes?: string;
+  /** Coordination requirements, one per line. */
+  coordination?: string;
 }
 
-export type ProdCategory = 'construction' | 'content' | 'photo' | 'meeting' | 'milestone' | 'announcement';
+/**
+ * Calendar categories. Production & Content Calendar: shoot, talent, meeting, rehearsal, deadline,
+ * announcement. Older entries keep their values (construction, content, photo, milestone) — construction
+ * and milestone entries stay in the internal Project Calendar but never appear on the production calendar.
+ */
+export type ProdCategory =
+  | 'shoot'
+  | 'talent'
+  | 'meeting'
+  | 'rehearsal'
+  | 'deadline'
+  | 'announcement'
+  | 'construction'
+  | 'content'
+  | 'photo'
+  | 'milestone';
 export type EventStatus = 'Scheduled' | 'Confirmed' | 'Ongoing' | 'Completed' | 'Rescheduled' | 'Postponed' | 'Cancelled';
 export interface EventChange {
   at: string;
@@ -728,7 +784,11 @@ export interface EpisodeProduction {
   duration?: string;
   directorConfirmed?: boolean;
   team?: Partial<Record<TeamRole, { name: string; confirmed?: boolean }>>;
-  cast?: Record<string, { role?: string; availability?: CastAvailability }>;
+  cast?: Record<string, { role?: string; availability?: CastAvailability; at?: string }>;
+  /** Call time HH:MM on the shoot day. */
+  callTime?: string;
+  /** Production notes shared with the signed-in team, talent and stakeholders. */
+  productionNotes?: string;
   checklist?: Partial<Record<ChecklistKey, boolean>>;
   /** Alternative shoot date proposed by the production team (not confirmed). */
   proposed?: { start: string; end?: string; by: string; at: string; note?: string };
@@ -741,6 +801,8 @@ export interface EpisodeProduction {
   reviewedAt?: string;
   reviewedBy?: string;
   history?: ProdChange[];
+  /** CONFIG document only: reminder days before a shoot (e.g. [7, 3, 1, 0]). */
+  reminderDays?: number[];
   updatedAt?: string;
   updatedBy?: string;
 }

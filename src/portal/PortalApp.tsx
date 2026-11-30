@@ -14,7 +14,7 @@
 
 import { CalendarPage } from './ProductionCalendar.tsx';
 import { ProductionAlignmentPage } from './ProductionAlignment.tsx';
-import { clientEvents, recentUpdates } from '../domain/productionCalendar.ts';
+import { clientEvents, recentUpdates, productionCategoryOf } from '../domain/productionCalendar.ts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BrandHeader } from '../components/BrandHeader.tsx';
 import { Pill, Bar, Empty, PhotoGrid } from './portalUi.tsx';
@@ -67,7 +67,7 @@ const TABS = [
   { id: 'progress', label: 'Construction Progress' },
   { id: 'journey', label: '3D Construction Journey' },
   { id: 'timeline', label: 'Project Timeline' },
-  { id: 'calendar', label: 'Production Calendar' },
+  { id: 'calendar', label: 'Production & Content Calendar' },
   { id: 'production', label: 'Production Alignment' },
   { id: 'gallery', label: 'Progress Gallery' },
   { id: 'updates', label: 'Updates & Announcements' },
@@ -137,7 +137,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
 
   const snap = byKind.snapshot?.content as PortalSnapshot | undefined;
   // schedule changes (added / rescheduled / postponed / cancelled) in the last 14 days
-  const calUpdates = useMemo(() => recentUpdates(clientEvents(byKind.events), todayIso()).length, [byKind.events]);
+  const calUpdates = useMemo(() => recentUpdates(clientEvents(byKind.events).filter((e) => productionCategoryOf({ category: e.category, type: 'Other' })), todayIso()).length, [byKind.events]);
   const ctx = { snap, snapRec: byKind.snapshot, ...byKind, go, param, full, onLogin, audience, portalItems: full ? portal.items : undefined };
   const isPhone = useIsPhone();
   if (isPhone) {
@@ -250,7 +250,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
                     <NoSnapshot />
                   ))}
                 {tab === 'timeline' && <ClientTimeline {...ctx} />}
-                {tab === 'calendar' && <CalendarPage events={byKind.events} snap={snap} />}
+                {tab === 'calendar' && <CalendarPage events={byKind.events} user={user} fullItems={full ? portal.items : undefined} onLogin={onLogin} />}
                 {tab === 'production' && <ProductionAlignmentPage audience={audience} fullItems={full ? portal.items : undefined} onLogin={onLogin} />}
                 {tab === 'gallery' && <Gallery {...ctx} />}
                 {tab === 'updates' && <ClientUpdates {...ctx} />}

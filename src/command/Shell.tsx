@@ -288,11 +288,13 @@ const RAW_SECTIONS: Section[] = [
   {
     id: 'prodcal',
     num: '00',
-    label: 'Production Calendar',
-    title: 'Production Calendar Management',
-    sub: 'Construction activities, content production, photo and video shoots, meetings, milestones and announcements. Publish stakeholder-visible events to the client portal; the production team proposes schedules for approval.',
+    label: 'Production & Content Calendar',
+    title: 'CONVENGERS Production & Content Calendar',
+    sub: 'Content shoots, talent availability, production meetings, rehearsals, content deadlines and announcements — production planning only. Construction milestones appear only as construction-related production alerts.',
     tabs: [
-      { id: 'schedule', label: 'Schedule' },
+      { id: 'calendar', label: 'Calendar' },
+      { id: 'schedule', label: 'Manage Events' },
+      { id: 'talent', label: 'Talent & Availability' },
       { id: 'proposals', label: 'Proposals' },
       { id: 'log', label: 'Change Log' },
     ],

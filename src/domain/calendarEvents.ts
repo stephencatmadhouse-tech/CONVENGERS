@@ -119,7 +119,7 @@ export function buildCalendar(input: CalInput): CalItem[] {
       });
     });
 
-  const CAT_TYPE: Record<string, CalType> = { construction: 'Construction', content: 'Production', photo: 'Production', meeting: 'Manual', milestone: 'Milestone', announcement: 'Announcement' };
+  const CAT_TYPE: Record<string, CalType> = { construction: 'Construction', content: 'Production', photo: 'Production', shoot: 'Production', talent: 'Production', rehearsal: 'Production', deadline: 'Production', meeting: 'Manual', milestone: 'Milestone', announcement: 'Announcement' };
   (input.manual || []).forEach((e) => {
     if (!isValidIso(e.date)) return;
     const flag = e.approval === 'proposed' ? ' (proposed)' : e.status === 'Cancelled' ? ' (cancelled)' : e.status === 'Postponed' ? ' (postponed)' : '';

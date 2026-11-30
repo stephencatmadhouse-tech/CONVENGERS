@@ -19,7 +19,8 @@ import { CheckCircle2, Circle, ExternalLink, Pencil, Send, EyeOff, CalendarPlus,
 import { useCommand } from './context.tsx';
 import { Banner, Empty, Field, Modal } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
-import { episodeProductionStore, portalStore } from '../firebase/opsStores.ts';
+import { episodeProductionStore, portalStore, eventStore, availabilityStore } from '../firebase/opsStores.ts';
+import { calendarContent, CONFIG_ID } from '../domain/contentCalendar.ts';
 import type { CastAvailability, ChecklistKey, EpisodeProduction, ProdChange, ProdClass, TeamRole } from '../types/index.ts';
 import {
   AWAITING,
@@ -42,10 +43,13 @@ import '../portal/productionAlignment.css';
 
 const nowIso = () => new Date().toISOString();
 
-/** Live production alignment built from the current records. */
-export function useProductionData(): { data: PortalProduction; records: EpisodeProduction[]; loaded: boolean } {
+/** Live production alignment built from the current records (with the Production & Content Calendar data). */
+export function useProductionData(): { data: PortalProduction; publicData: PortalProduction; records: EpisodeProduction[]; loaded: boolean } {
   const { data, register, today } = useCommand();
   const recs = useStore(episodeProductionStore);
+  const evs = useStore(eventStore);
+  const answers = useStore(availabilityStore);
+  const config = recs.items.find((r) => r.id === CONFIG_ID);
   const built = useMemo(
     () =>
       buildProduction({
@@ -53,17 +57,29 @@ export function useProductionData(): { data: PortalProduction; records: EpisodeP
         characters: data.characters,
         register,
         records: recs.items,
+        responses: answers.items,
         overrides: data.overrides,
         today,
       }),
-    [data.episodes, data.characters, data.overrides, register, recs.items, today]
+    [data.episodes, data.characters, data.overrides, register, recs.items, answers.items, today]
   );
-  return { data: built, records: recs.items, loaded: recs.loaded };
+  const out = useMemo(() => {
+    const base = { events: evs.items, characters: data.characters, responses: answers.items, reminderDays: config?.reminderDays };
+    return {
+      data: { ...built, calendar: calendarContent({ ...base, internal: true }) },
+      publicData: portalCopy({ ...built, calendar: calendarContent(base) }),
+    };
+  }, [built, evs.items, data.characters, answers.items, config?.reminderDays]);
+  return { ...out, records: recs.items, loaded: recs.loaded };
 }
 
 /** The client copy: no editor names in the revision history. */
 export function portalCopy(p: PortalProduction): PortalProduction {
-  return { ...p, episodes: p.episodes.map((e) => ({ ...e, history: e.history.map(({ by: _by, ...h }) => h) })) };
+  return {
+    ...p,
+    episodes: p.episodes.map((e) => ({ ...e, history: e.history.map(({ by: _by, ...h }) => h) })),
+    ...(p.calendar ? { calendar: { ...p.calendar, events: p.calendar.events.map((ev) => ({ ...ev, history: ev.history.map(({ by: _b, ...h }) => h) })) } } : {}),
+  };
 }
 const comparable = (p: PortalProduction) => JSON.stringify({ ...portalCopy(p), asOf: '' });
 
@@ -73,7 +89,7 @@ const comparable = (p: PortalProduction) => JSON.stringify({ ...portalCopy(p), a
  */
 export const ProductionPortalSync: React.FC = () => {
   const { isManager, user } = useCommand();
-  const { data, loaded } = useProductionData();
+  const { publicData: data, loaded } = useProductionData();
   const portal = useStore(portalStore, isManager);
   const rec = portal.items.find((r) => r.id === PRODUCTION_PORTAL_ID);
   const timer = useRef<number | undefined>(undefined);
@@ -106,7 +122,7 @@ export const ProductionAlignmentAdmin: React.FC<{ tab?: string; param?: string }
         <HistoryLog p={live.data} />
       ) : (
         <>
-          <PublishBar p={live.data} />
+          <PublishBar p={live.publicData} />
           <ProductionAlignment data={live.data} actions={{ onManage: manage }} />
         </>
       )}
@@ -126,7 +142,7 @@ export const ProductionAlignmentAdmin: React.FC<{ tab?: string; param?: string }
 };
 
 // ---------------------------------------------------------------------------
-const PublishBar: React.FC<{ p: PortalProduction }> = ({ p }) => {
+export const PublishBar: React.FC<{ p: PortalProduction }> = ({ p }) => {
   const { isManager, user, actions } = useCommand();
   const portal = useStore(portalStore);
   const rec = portal.items.find((r) => r.id === PRODUCTION_PORTAL_ID);
@@ -376,7 +392,7 @@ const HistoryLog: React.FC<{ p: PortalProduction }> = ({ p }) => {
 // ---------------------------------------------------------------------------
 // Write helpers
 // ---------------------------------------------------------------------------
-function useEditing() {
+export function useEditing() {
   const { isManager, canEdit, user, actions, register } = useCommand();
   const recs = useStore(episodeProductionStore);
   const recOf = (id: string): EpisodeProduction => recs.items.find((r) => r.id === id) || { id };
@@ -446,7 +462,8 @@ const EpisodeEditor: React.FC<{ p: PortalProduction; rec?: EpisodeProduction; id
   const ro = !canEdit;
   const set = (patch: Partial<EpisodeProduction>) => setF((x) => ({ ...x, ...patch }));
   const castRec = (cid: string) => f.cast?.[cid] || {};
-  const setCast = (cid: string, patch: { role?: string; availability?: CastAvailability }) => set({ cast: { ...(f.cast || {}), [cid]: { ...castRec(cid), ...patch } } });
+  const setCast = (cid: string, patch: { role?: string; availability?: CastAvailability }) =>
+    set({ cast: { ...(f.cast || {}), [cid]: { ...castRec(cid), ...patch, ...(patch.availability ? { at: nowIso() } : {}) } } });
   const setTeam = (role: TeamRole, patch: { name?: string; confirmed?: boolean }) => set({ team: { ...(f.team || {}), [role]: { name: '', ...(f.team?.[role] || {}), ...patch } } });
   const setCheck = (k: ChecklistKey, v: boolean) => set({ checklist: { ...(f.checklist || {}), [k]: v } });
   const msOptions = p.milestones.filter((m) => !links.includes(m.id));

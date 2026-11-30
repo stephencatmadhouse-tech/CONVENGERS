@@ -18,15 +18,37 @@ import type { CalendarEvent, EventChange, EventStatus, ProdCategory } from '../t
 import type { PortalRecord, PortalSnapshot } from './portal.ts';
 import { addDays, diffDays, isValidIso, monthRange, weekRange } from './dates.ts';
 
+/** Production & Content Calendar categories — the only ones shown on the production calendar. */
 export const PROD_CATEGORIES: { id: ProdCategory; label: string; short: string; color: string; subs: string[] }[] = [
-  { id: 'construction', label: 'Construction Activities', short: 'Construction', color: '#0A1140', subs: ['Structural works', 'Concrete pouring', 'Masonry works', 'Electrical works', 'Plumbing works', 'Roofing', 'Architectural and finishing works'] },
-  { id: 'content', label: 'Content Production', short: 'Content', color: '#7B4DFF', subs: ['Episode filming', 'B-roll shooting', 'Site documentation', 'Interviews', 'Behind-the-scenes content'] },
-  { id: 'photo', label: 'Photography & Videography', short: 'Photo & Video', color: '#0B7A75', subs: ['Progress photography', 'Project documentation', 'Drone footage', 'Marketing content shoots'] },
-  { id: 'meeting', label: 'Meetings & Coordination', short: 'Meetings', color: '#1F6FE0', subs: ['Client meetings', 'Site meetings', 'Design coordination', 'Contractor meetings', 'Technical discussions'] },
-  { id: 'milestone', label: 'Project Milestones', short: 'Milestones', color: '#B7791F', subs: ['Construction phase completion', 'Major project accomplishments', 'Target completion dates', 'Project turnover'] },
-  { id: 'announcement', label: 'Stakeholder Announcements', short: 'Announcements', color: '#C81E33', subs: ['Important project announcements', 'Schedule changes', 'Upcoming activities', 'Progress releases'] },
+  { id: 'shoot', label: 'Content Shoot', short: 'Content Shoot', color: '#7026C8', subs: ['Educational content filming', 'Episode production', 'Character scenes', 'Behind-the-scenes filming', 'Special content production'] },
+  { id: 'talent', label: 'Talent Availability', short: 'Talent', color: '#0E7490', subs: ['Actor availability', 'Actress availability', 'Director availability', 'Guest appearances', 'Talent scheduling'] },
+  { id: 'meeting', label: 'Production Meeting', short: 'Meeting', color: '#1F6FE0', subs: ['Production alignment', 'Creative direction', 'Script review', 'Episode planning', 'Production coordination'] },
+  { id: 'rehearsal', label: 'Rehearsals & Preparation', short: 'Rehearsal', color: '#B7791F', subs: ['Script reading', 'Blocking', 'Character preparation', 'Costume fitting', 'Technical rehearsals'] },
+  { id: 'deadline', label: 'Content Deadlines', short: 'Deadline', color: '#C81E33', subs: ['Script submission', 'Storyboard completion', 'Episode editing', 'Video review', 'Final content approval'] },
+  { id: 'announcement', label: 'Announcements', short: 'Announcement', color: '#DB2777', subs: ['Production schedule changes', 'Shoot cancellations', 'Rescheduling notices', 'Important production reminders'] },
 ];
-export const CATEGORY: Record<ProdCategory, (typeof PROD_CATEGORIES)[number]> = Object.fromEntries(PROD_CATEGORIES.map((c) => [c.id, c])) as any;
+/** Older categories (kept for existing entries; construction and milestones never appear on the production calendar). */
+export const LEGACY_CATEGORIES: typeof PROD_CATEGORIES = [
+  { id: 'construction', label: 'Construction Activities', short: 'Construction', color: '#0A1140', subs: [] },
+  { id: 'content', label: 'Content Production', short: 'Content', color: '#7026C8', subs: [] },
+  { id: 'photo', label: 'Photography & Videography', short: 'Photo & Video', color: '#0B7A75', subs: [] },
+  { id: 'milestone', label: 'Project Milestones', short: 'Milestones', color: '#B7791F', subs: [] },
+];
+export const CATEGORY: Record<ProdCategory, (typeof PROD_CATEGORIES)[number]> = Object.fromEntries([...PROD_CATEGORIES, ...LEGACY_CATEGORIES].map((c) => [c.id, c])) as any;
+export const PRODUCTION_CATEGORY_IDS: ProdCategory[] = PROD_CATEGORIES.map((c) => c.id);
+
+/**
+ * Production-calendar category of an entry, or null when it is construction-related
+ * (construction activities, project milestones, inspections, deliveries, site visits, turnover).
+ */
+export function productionCategoryOf(e: Pick<CalendarEvent, 'category' | 'type'>): ProdCategory | null {
+  const c = e.category;
+  if (c && PRODUCTION_CATEGORY_IDS.includes(c)) return c;
+  if (c === 'content' || c === 'photo') return 'shoot';
+  if (c === 'construction' || c === 'milestone') return null;
+  if (!c && e.type === 'Meeting') return 'meeting';
+  return null;
+}
 
 export const EVENT_STATUSES: EventStatus[] = ['Scheduled', 'Confirmed', 'Ongoing', 'Completed', 'Rescheduled', 'Postponed', 'Cancelled'];
 export const STATUS_TONE: Record<EventStatus, 'neutral' | 'good' | 'info' | 'warn' | 'bad' | 'done'> = {

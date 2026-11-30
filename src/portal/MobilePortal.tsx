@@ -139,7 +139,7 @@ export const MobilePortal: React.FC<Props> = ({ user, authReady, onLogin, tab, n
   ) : tab === 'timeline' ? (
     <ClientTimeline {...ctx} />
   ) : tab === 'calendar' ? (
-    <CalendarPage events={ctx.events || []} snap={ctx.snap} />
+    <CalendarPage events={ctx.events || []} user={user} fullItems={ctx.portalItems} onLogin={onLogin} />
   ) : tab === 'production' ? (
     <ProductionAlignmentPage audience={audience} fullItems={ctx.portalItems} onLogin={onLogin} compact />
   ) : tab === 'gallery' ? (

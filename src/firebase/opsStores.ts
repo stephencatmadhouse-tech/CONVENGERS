@@ -22,6 +22,8 @@ import {
   DriveFile,
   DailyReport,
   EpisodeProduction,
+  AvailabilityResponse,
+  Character,
 } from '../types/index.ts';
 import { PUBLIC_PORTAL_KINDS, type PortalRecord } from '../domain/portal.ts';
 import type { ClientConfigDoc } from '../domain/journey.ts';
@@ -47,6 +49,23 @@ export const productionPortalStore = new CollectionStore<PortalRecord>('portal',
 /** Production details for existing episodes — one document per episode ID (server rules: internal read; staff plan; managers approve). */
 export const episodeProductionStore = new CollectionStore<EpisodeProduction>('episodeProduction');
 
+/** Talent availability responses (server rules: internal read; talent read / write their own; staff record on behalf). */
+export const availabilityStore = new CollectionStore<AvailabilityResponse>('availability', (a, b) => b.at.localeCompare(a.at));
+/** Character records — used here only to save the actor / actress details (managers). */
+export const characterStore = new CollectionStore<Character>('characters', (a, b) => a.name.localeCompare(b.name));
+
+const talentCache = new Map<string, { characters: CollectionStore<Character>; answers: CollectionStore<AvailabilityResponse> }>();
+/** Actor / actress: the characters linked to their email and their own answers (separate queries the rules can prove). */
+export function talentStores(email: string) {
+  const k = email.toLowerCase();
+  if (!talentCache.has(k))
+    talentCache.set(k, {
+      characters: new CollectionStore<Character>('characters', (a, b) => a.name.localeCompare(b.name), [where('talentEmail', '==', k)]),
+      answers: new CollectionStore<AvailabilityResponse>('availability', (a, b) => b.at.localeCompare(a.at), [where('byEmail', '==', k)]),
+    });
+  return talentCache.get(k)!;
+}
+
 /** Daily site reports submitted from the field (server rules: internal read; staff-level create / update of their own reports). */
 export const siteReportStore = new CollectionStore<SiteReport>('siteReports', (a, b) => (b.date + b.submittedAt).localeCompare(a.date + a.submittedAt));
 
@@ -60,4 +79,4 @@ export const narrativeStore = new CollectionStore<NarrativeReport>('narrativeRep
 /** Narrative preparation schedule — one document `schedule` (server rules: internal read; managers write). */
 export const narrativeConfigStore = new CollectionStore<NarrativeSchedule>('narrativeConfig');
 
-export const INTERNAL_STORES = [procurementStore, manpowerStore, documentStore, publicationStore, eventStore, siteReportStore, dailyReportStore, narrativeStore, narrativeConfigStore, episodeProductionStore];
+export const INTERNAL_STORES = [procurementStore, manpowerStore, documentStore, publicationStore, eventStore, siteReportStore, dailyReportStore, narrativeStore, narrativeConfigStore, episodeProductionStore, availabilityStore];

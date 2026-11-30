@@ -12,6 +12,7 @@ import { Bell, CheckCheck, Settings2 } from 'lucide-react';
 import './exec.css';
 import { useProductionData } from './ProductionAlignmentAdmin.tsx';
 import { ALERT_LABEL } from '../domain/productionAlignment.ts';
+import { calendarItems, notices, NOTICE_LABEL } from '../domain/contentCalendar.ts';
 import { useCommand } from './context.tsx';
 import { Card, Empty, Banner } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
@@ -70,7 +71,33 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   const sched = useNarrativeSchedule();
   const up = useUserPrefs(user.id);
   const prod = useProductionData();
-  const prodAlerts = useMemo(() => prod.data.alerts.map((a) => ({ ...a, label: ALERT_LABEL[a.type] })), [prod.data.alerts]);
+  const prodAlerts = useMemo(() => {
+    const alerts = prod.data.alerts.map((a) => ({ ...a, label: ALERT_LABEL[a.type] }));
+    // Production & Content Calendar notices (construction opportunities are already covered by the alerts above)
+    const items = calendarItems(prod.data);
+    const cal = notices({ items, opps: [], reminderDays: prod.data.calendar?.reminderDays || [7, 3, 1, 0], today, team: true })
+      .filter((n) => n.kind !== 'opportunity')
+      .map((n) => ({
+        key: n.key,
+        type: n.kind,
+        severity: n.severity,
+        episodeId: n.episodeId || '',
+        episode: n.title,
+        impact: n.detail,
+        action:
+          n.kind === 'confirm'
+            ? 'Follow up the talent confirmation'
+            : n.kind === 'urgent'
+              ? 'Resolve the conflicting assignments'
+              : n.kind === 'reminder'
+                ? 'Check call time, location and readiness'
+                : 'Open the Production & Content Calendar',
+        date: n.date,
+        label: NOTICE_LABEL[n.kind],
+        route: 'prodcal/calendar',
+      }));
+    return [...alerts, ...cal];
+  }, [prod.data, today]);
 
   const items = useMemo(
     () =>

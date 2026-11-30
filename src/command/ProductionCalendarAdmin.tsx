@@ -40,6 +40,7 @@ import {
 import { fmtDate, isValidIso } from '../domain/dates.ts';
 import { newFileId, uploadToDrive, validateFile, driveFileUrl, setDrivePublication } from '../drive/driveClient.ts';
 import { SecureImg } from '../drive/SecureMedia.tsx';
+import { ContentCalendarAdmin, TalentAvailability } from './ContentCalendarAdmin.tsx';
 
 const nowIso = () => new Date().toISOString();
 
@@ -57,7 +58,7 @@ function whenText(e: CalendarEvent): string {
 }
 
 /** Publish / re-publish / withdraw the client copy so the portal always matches the schedule. */
-async function syncPortal(e: CalendarEvent, by: string, prev?: PortalEventContent): Promise<void> {
+export async function syncPortal(e: CalendarEvent, by: string, prev?: PortalEventContent): Promise<void> {
   const id = portalEventId(e.id);
   if (e.published && isPublishable(e)) {
     for (const f of [...(e.photos || []).map((p) => p.fileId), ...(e.attachments || []).map((a) => a.fileId).filter(Boolean)] as string[]) {
@@ -74,20 +75,29 @@ export const ProductionCalendarAdmin: React.FC<{ tab?: string }> = ({ tab }) => 
   const { isManager, canEdit } = useCommand();
   const store = useStore(eventStore);
   const [editing, setEditing] = useState<CalendarEvent | 'new' | null>(null);
+  const [prefill, setPrefill] = useState<Partial<CalendarEvent> | undefined>();
   const proposals = store.items.filter((e) => e.approval === 'proposed');
+  const open = (e: CalendarEvent | 'new', pre?: Partial<CalendarEvent>) => {
+    setPrefill(pre);
+    setEditing(e);
+  };
   return (
     <div className="cv-grid" style={{ gap: 14 }}>
       {!isManager && canEdit && (
-        <Banner kind="info">You can propose schedules. An administrator reviews them and decides what stakeholders see.</Banner>
+        <Banner kind="info">You can propose schedules and record talent availability. An administrator confirms schedules and decides what stakeholders see.</Banner>
       )}
       {tab === 'proposals' ? (
-        <ProposalList items={proposals} onOpen={setEditing} />
+        <ProposalList items={proposals} onOpen={open} />
       ) : tab === 'log' ? (
         <ChangeLog items={store.items} />
+      ) : tab === 'schedule' ? (
+        <ScheduleList items={store.items} loaded={store.loaded} onOpen={open} />
+      ) : tab === 'talent' ? (
+        <TalentAvailability />
       ) : (
-        <ScheduleList items={store.items} loaded={store.loaded} onOpen={setEditing} />
+        <ContentCalendarAdmin events={store.items} onEdit={open} />
       )}
-      {editing && <EventEditor initial={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <EventEditor initial={editing === 'new' ? null : editing} prefill={prefill} onClose={() => setEditing(null)} />}
     </div>
   );
 };
@@ -360,8 +370,8 @@ const ChangeLog: React.FC<{ items: CalendarEvent[] }> = ({ items }) => {
 };
 
 // ---------------- editor
-const EventEditor: React.FC<{ initial: CalendarEvent | null; onClose: () => void }> = ({ initial, onClose }) => {
-  const { user, isManager, canEdit, today, actions } = useCommand();
+const EventEditor: React.FC<{ initial: CalendarEvent | null; onClose: () => void; prefill?: Partial<CalendarEvent> }> = ({ initial, onClose, prefill }) => {
+  const { user, isManager, canEdit, today, actions, data } = useCommand();
   const portal = useStore(portalStore);
   const readOnly = !isManager && !(initial === null || (initial.approval === 'proposed' && initial.proposedById === user.id));
   const [f, setF] = useState<CalendarEvent>(
@@ -372,8 +382,9 @@ const EventEditor: React.FC<{ initial: CalendarEvent | null; onClose: () => void
         type: 'Other',
         title: '',
         done: false,
-        category: 'construction',
+        category: 'shoot',
         subcategory: '',
+        characters: [],
         status: 'Scheduled',
         visibility: 'stakeholder',
         approval: isManager ? 'approved' : 'proposed',
@@ -386,6 +397,7 @@ const EventEditor: React.FC<{ initial: CalendarEvent | null; onClose: () => void
         updatedAt: nowIso(),
         updatedBy: user.name,
         ...(isManager ? {} : { proposedBy: user.name, proposedById: user.id }),
+        ...(prefill || {}),
       }
   );
   const [errors, setErrors] = useState<string[]>([]);
@@ -517,9 +529,10 @@ const EventEditor: React.FC<{ initial: CalendarEvent | null; onClose: () => void
         </Field>
         <Field label="Category">
           <select className="cv-select" value={cat} onChange={(e) => set({ category: e.target.value as ProdCategory, subcategory: '' })}>
-            {PROD_CATEGORIES.map((c) => (
+            {[...PROD_CATEGORIES, ...(PROD_CATEGORIES.some((c) => c.id === cat) ? [] : [CATEGORY[cat]])].map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
+                {PROD_CATEGORIES.some((x) => x.id === c.id) ? '' : ' (not shown on the production calendar)'}
               </option>
             ))}
           </select>
@@ -562,6 +575,61 @@ const EventEditor: React.FC<{ initial: CalendarEvent | null; onClose: () => void
         </Field>
         <Field label="Project phase">
           <input className="cv-input" value={f.phase || ''} placeholder="e.g. 2F Structural" onChange={(e) => set({ phase: e.target.value })} />
+        </Field>
+      </fieldset>
+      <fieldset className="cv-fieldset" disabled={readOnly}>
+        <legend>Production & talent</legend>
+        <Field label="Episode">
+          <select className="cv-select" value={f.episodeId || ''} onChange={(e) => set({ episodeId: e.target.value || undefined })}>
+            <option value="">Not linked to an episode</option>
+            {[...data.episodes]
+              .sort((a, b) => a.number - b.number)
+              .map((ep) => (
+                <option key={ep.id} value={ep.id}>
+                  {ep.episodeLabel || `EP ${String(ep.number).padStart(2, '0')}`} — {ep.title}
+                </option>
+              ))}
+          </select>
+        </Field>
+        <Field label="Educational / content topic">
+          <input className="cv-input" value={f.topic || ''} onChange={(e) => set({ topic: e.target.value })} />
+        </Field>
+        <Field label="Director">
+          <input className="cv-input" value={f.director || ''} onChange={(e) => set({ director: e.target.value })} />
+        </Field>
+        <Field label="Production coordinator">
+          <input className="cv-input" value={f.coordinator || ''} onChange={(e) => set({ coordinator: e.target.value })} />
+        </Field>
+        <Field label="Call time">
+          <input type="time" className="cv-input" value={f.callTime || ''} onChange={(e) => set({ callTime: e.target.value })} />
+        </Field>
+        <Field label="Estimated duration">
+          <input className="cv-input" value={f.duration || ''} placeholder="e.g. 4 hours" onChange={(e) => set({ duration: e.target.value })} />
+        </Field>
+        <div className="full">
+          <span className="cv-field-l">Characters taking part{(f.characters || []).length ? ` (${(f.characters || []).length})` : ''}</span>
+          <div className="pc-chars">
+            {[...data.characters]
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((c) => (
+                <label key={c.id} className="pc-char">
+                  <input
+                    type="checkbox"
+                    checked={(f.characters || []).includes(c.id)}
+                    onChange={(e) => set({ characters: e.target.checked ? [...(f.characters || []), c.id] : (f.characters || []).filter((x) => x !== c.id) })}
+                  />{' '}
+                  {c.name}
+                  {c.actor ? <span className="cv-dim"> · {c.actor}</span> : null}
+                </label>
+              ))}
+          </div>
+          <span className="cv-dim">Characters are invited, not confirmed: each actor / actress confirms their own availability.</span>
+        </div>
+        <Field label="Production notes (shared with the team, talent and signed-in stakeholders)" className="full">
+          <textarea className="cv-textarea" rows={2} value={f.productionNotes || ''} onChange={(e) => set({ productionNotes: e.target.value })} />
+        </Field>
+        <Field label="Coordination requirements (one per line)" className="full">
+          <textarea className="cv-textarea" rows={2} value={f.coordination || ''} onChange={(e) => set({ coordination: e.target.value })} />
         </Field>
       </fieldset>
       <fieldset className="cv-fieldset" disabled={readOnly}>

@@ -1,5 +1,7 @@
 # Production Calendar & Stakeholder Scheduling
 
+> **Superseded:** the calendar is now the **CONVENGERS Production & Content Calendar** — production and content activities only. See [PRODUCTION_CONTENT_CALENDAR.md](PRODUCTION_CONTENT_CALENDAR.md). Publishing, proposals, the change log and the `events` collection described below still apply.
+
 Stakeholders see upcoming construction work, content production, photo and video shoots, meetings, milestones and announcements in the **client portal → Production Calendar**, without access to the internal system. The project team manages the schedule in **Client Experience → Production Calendar**.
 
 ## Architecture: one schedule, no separate database

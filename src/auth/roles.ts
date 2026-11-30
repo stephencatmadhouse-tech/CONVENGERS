@@ -12,7 +12,7 @@
 import { User, UserRole } from '../types/index.ts';
 
 export const INTERNAL_ROLES: UserRole[] = ['admin', 'director', 'manager', 'construction_manager', 'engineer', 'production', 'quality', 'staff', 'viewer'];
-export const EXTERNAL_ROLES: UserRole[] = ['owner', 'executive', 'client', 'stakeholder'];
+export const EXTERNAL_ROLES: UserRole[] = ['owner', 'executive', 'client', 'stakeholder', 'talent'];
 
 export const ROLE_LABEL: Record<UserRole, string> = {
   admin: 'System Administrator',
@@ -28,6 +28,7 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   executive: 'Executive',
   client: 'Client Representative',
   stakeholder: 'Authorized Stakeholder',
+  talent: 'Actor / Actress',
   pending: 'Pending approval',
 };
 
