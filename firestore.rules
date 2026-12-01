@@ -309,7 +309,7 @@ service cloud.firestore {
         return isValidId(id) && incoming().id == id;
       }
       function managerOnlyKeys() {
-        return ['approval', 'directorConfirmed', 'alignedTo', 'reviewedAt', 'reviewedBy'];
+        return ['approval', 'directorConfirmed', 'alignedTo', 'reviewedAt', 'reviewedBy', 'eduApproval'];
       }
       allow read: if isInternal();
       // the CONFIG document (reminder settings) is managed by directors / managers only

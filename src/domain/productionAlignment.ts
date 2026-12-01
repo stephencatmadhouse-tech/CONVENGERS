@@ -21,6 +21,7 @@
 
 import type { ActivityOverride, AvailabilityResponse, Character, ChecklistKey, Episode, EpisodeProduction, ProdClass, TeamRole } from '../types/index.ts';
 import { RegisterActivity, linkedScopesForEpisode, episodeActivityId } from './register.ts';
+import { EDU_SEED } from './eduSeed.ts';
 import { addDays, diffDays, isValidIso, monthRange, overlaps, todayIso } from './dates.ts';
 import { WORK_STOPPAGE_START, WORK_STOPPAGE_END, toIsoDate } from '../utils/calculations.ts';
 
@@ -200,6 +201,8 @@ export interface PortalProduction {
   alerts: PPAlert[];
   /** Production & Content Calendar data (production events, every character, reminder days). */
   calendar?: import('./contentCalendar.ts').CalendarContent;
+  /** Educational content episodes (client-safe copy: no internal notes, attachments or editor names). */
+  edu?: import('./eduContent.ts').EduEpisode[];
 }
 
 export interface ProductionInput {
@@ -335,8 +338,13 @@ export function buildProduction(input: ProductionInput): PortalProduction {
       // --- construction links: explicit (activity editor / this module) or matched from the scope of work
       let linked: PPMilestone[] = [];
       let linkAuto = false;
+      // educational topics from the meeting notes (episodes 1–24) supersede the older scope-of-work wording
+      const seed = !e.episodeLabel ? EDU_SEED[e.number] : undefined;
       if (reg?.dependsOn.length) {
         linked = reg.dependsOn.map((id) => msById.get(id)).filter((m): m is PPMilestone => !!m);
+      } else if (seed) {
+        linked = (seed.dependency?.activityIds || []).map((id) => msById.get(id)).filter((m): m is PPMilestone => !!m);
+        linkAuto = linked.length > 0;
       } else if (reg) {
         linked = linkedScopesForEpisode(reg, input.register)
           .map((l) => msById.get(l.scope.id))
@@ -345,7 +353,7 @@ export function buildProduction(input: ProductionInput): PortalProduction {
         linkAuto = linked.length > 0;
       }
       const classAuto = !rec.classification;
-      const classification: ProdClass = rec.classification || (linked.length ? 'time' : 'flexible');
+      const classification: ProdClass = rec.classification || (seed ? seed.suggestedClass : linked.length ? 'time' : 'flexible');
       const timeSensitive = classification === 'time';
       const completed = e.status === 'Completed' || !!rec.actualStart;
 

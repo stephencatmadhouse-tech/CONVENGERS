@@ -13,6 +13,7 @@ import './exec.css';
 import { useProductionData } from './ProductionAlignmentAdmin.tsx';
 import { ALERT_LABEL } from '../domain/productionAlignment.ts';
 import { calendarItems, notices, NOTICE_LABEL } from '../domain/contentCalendar.ts';
+import { buildEdu, eduAlerts, TRIGGER_LABEL } from '../domain/eduContent.ts';
 import { useCommand } from './context.tsx';
 import { Card, Empty, Banner } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
@@ -96,8 +97,22 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         label: NOTICE_LABEL[n.kind],
         route: 'prodcal/calendar',
       }));
-    return [...alerts, ...cal];
-  }, [prod.data, today]);
+    // Educational content (time-sensitive episodes): the six triggers
+    const edu = eduAlerts(buildEdu(prod.data, prod.records), today).map((a) => ({
+      key: a.key,
+      type: a.trigger,
+      severity: (a.priority === 'CRITICAL' || a.priority === 'HIGH' ? 'critical' : a.priority === 'MEDIUM' ? 'warn' : 'info') as 'critical' | 'warn' | 'info',
+      episodeId: a.episodeId,
+      episode: a.episode,
+      impact: `${a.reason}${a.milestone ? ` · Construction: ${a.milestone}` : ''} · Responsible: ${a.responsible}${a.targetDate ? ` · by ${a.targetDate}` : ''}`,
+      action: a.action,
+      date: a.targetDate,
+      label: `Educational content — ${TRIGGER_LABEL[a.trigger]}`,
+      route: `edu/manage/ep=${encodeURIComponent(a.episodeId)}`,
+      responsible: a.responsible,
+    }));
+    return [...alerts, ...cal, ...edu];
+  }, [prod.data, prod.records, today]);
 
   const items = useMemo(
     () =>

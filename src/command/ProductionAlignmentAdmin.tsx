@@ -21,6 +21,7 @@ import { Banner, Empty, Field, Modal } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
 import { episodeProductionStore, portalStore, eventStore, availabilityStore } from '../firebase/opsStores.ts';
 import { calendarContent, CONFIG_ID } from '../domain/contentCalendar.ts';
+import { buildEdu } from '../domain/eduContent.ts';
 import type { CastAvailability, ChecklistKey, EpisodeProduction, ProdChange, ProdClass, TeamRole } from '../types/index.ts';
 import {
   AWAITING,
@@ -67,9 +68,18 @@ export function useProductionData(): { data: PortalProduction; publicData: Porta
     const base = { events: evs.items, characters: data.characters, responses: answers.items, reminderDays: config?.reminderDays };
     return {
       data: { ...built, calendar: calendarContent({ ...base, internal: true }) },
-      publicData: portalCopy({ ...built, calendar: calendarContent(base) }),
+      publicData: portalCopy({
+        ...built,
+        calendar: calendarContent(base),
+        edu: buildEdu(built, recs.items).map(({ notes: _n, attachments: _a, history, clarifications, ...e }) => ({
+          ...e,
+          attachments: [],
+          history: history.map(({ by: _b, ...h }) => h),
+          clarifications: clarifications.map(({ answeredBy: _ab, ...c }) => c),
+        })),
+      }),
     };
-  }, [built, evs.items, data.characters, answers.items, config?.reminderDays]);
+  }, [built, evs.items, data.characters, answers.items, config?.reminderDays, recs.items]);
   return { ...out, records: recs.items, loaded: recs.loaded };
 }
 
@@ -490,7 +500,7 @@ const EpisodeEditor: React.FC<{ p: PortalProduction; rec?: EpisodeProduction; id
     if (!next.classification) delete next.classification;
     // manager-only keys stay exactly as stored for staff
     if (!isManager) {
-      (['approval', 'directorConfirmed', 'alignedTo', 'reviewedAt', 'reviewedBy'] as const).forEach((k) => {
+      (['approval', 'directorConfirmed', 'alignedTo', 'reviewedAt', 'reviewedBy', 'eduApproval'] as const).forEach((k) => {
         if (base[k] === undefined) delete (next as any)[k];
         else (next as any)[k] = base[k];
       });

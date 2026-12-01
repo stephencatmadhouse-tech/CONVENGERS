@@ -20,11 +20,11 @@ import { addDays, diffDays, isValidIso, monthRange, weekRange } from './dates.ts
 
 /** Production & Content Calendar categories — the only ones shown on the production calendar. */
 export const PROD_CATEGORIES: { id: ProdCategory; label: string; short: string; color: string; subs: string[] }[] = [
-  { id: 'shoot', label: 'Content Shoot', short: 'Content Shoot', color: '#7026C8', subs: ['Educational content filming', 'Episode production', 'Character scenes', 'Behind-the-scenes filming', 'Special content production'] },
+  { id: 'shoot', label: 'Content Shoot', short: 'Content Shoot', color: '#7026C8', subs: ['Educational content filming', 'Educational segment', 'Film segment', 'Reshoot', 'Episode production', 'Character scenes', 'Behind-the-scenes filming', 'Special content production'] },
   { id: 'talent', label: 'Talent Availability', short: 'Talent', color: '#0E7490', subs: ['Actor availability', 'Actress availability', 'Director availability', 'Guest appearances', 'Talent scheduling'] },
-  { id: 'meeting', label: 'Production Meeting', short: 'Meeting', color: '#1F6FE0', subs: ['Production alignment', 'Creative direction', 'Script review', 'Episode planning', 'Production coordination'] },
+  { id: 'meeting', label: 'Production Meeting', short: 'Meeting', color: '#1F6FE0', subs: ['Production alignment', 'Creative direction', 'Script review', 'Episode planning', 'Production coordination', 'Technical consultation'] },
   { id: 'rehearsal', label: 'Rehearsals & Preparation', short: 'Rehearsal', color: '#B7791F', subs: ['Script reading', 'Blocking', 'Character preparation', 'Costume fitting', 'Technical rehearsals'] },
-  { id: 'deadline', label: 'Content Deadlines', short: 'Deadline', color: '#C81E33', subs: ['Script submission', 'Storyboard completion', 'Episode editing', 'Video review', 'Final content approval'] },
+  { id: 'deadline', label: 'Content Deadlines', short: 'Deadline', color: '#C81E33', subs: ['Script submission', 'Storyboard completion', 'Episode editing', 'Video review', 'Content approval', 'Final content approval'] },
   { id: 'announcement', label: 'Announcements', short: 'Announcement', color: '#DB2777', subs: ['Production schedule changes', 'Shoot cancellations', 'Rescheduling notices', 'Important production reminders'] },
 ];
 /** Older categories (kept for existing entries; construction and milestones never appear on the production calendar). */

@@ -67,18 +67,18 @@ test('production alignment: time-sensitive vs non-time-sensitive classification 
 
 test('production alignment: a projected date is never treated as a confirmed shoot date', () => {
   const p = run();
-  const e8 = p.episodes.find((e) => e.id === ep(8).id)!; // status Planned
-  assert.equal(e8.classification, 'time');
-  assert.ok(e8.projected, 'projected from the construction schedule');
-  assert.equal(e8.confirmed, undefined);
-  assert.notEqual(e8.status, 'Confirmed');
-  assert.ok(!e8.checklist.find((c) => c.id === 'director')!.done);
+  const e6x = p.episodes.find((e) => e.id === ep(6).id)!; // not yet confirmed
+  assert.equal(e6x.classification, 'time');
+  assert.ok(e6x.projected, 'projected from the construction schedule');
+  assert.equal(e6x.confirmed, undefined);
+  assert.notEqual(e6x.status, 'Confirmed');
+  assert.ok(!e6x.checklist.find((c) => c.id === 'director')!.done);
   // Director approval confirms the shoot date
-  const p2 = run([{ id: ep(8).id, approval: { start: '2026-11-20', end: '2026-11-21', by: 'Direk', at: '2026-11-12T01:00:00Z' } }]);
-  const e8b = p2.episodes.find((e) => e.id === ep(8).id)!;
-  assert.deepEqual(e8b.confirmed, { start: '2026-11-20', end: '2026-11-21' });
-  assert.ok(e8b.checklist.find((c) => c.id === 'director')!.done);
-  assert.equal(e8b.shown!.kind, 'confirmed');
+  const p2 = run([{ id: ep(6).id, approval: { start: '2026-11-20', end: '2026-11-21', by: 'Direk', at: '2026-11-12T01:00:00Z' } }]);
+  const e6xb = p2.episodes.find((e) => e.id === ep(6).id)!;
+  assert.deepEqual(e6xb.confirmed, { start: '2026-11-20', end: '2026-11-21' });
+  assert.ok(e6xb.checklist.find((c) => c.id === 'director')!.done);
+  assert.equal(e6xb.shown!.kind, 'confirmed');
 });
 
 test('production alignment: construction moves flag dependent episodes for review without moving their dates', () => {

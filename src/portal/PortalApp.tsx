@@ -14,6 +14,7 @@
 
 import { CalendarPage } from './ProductionCalendar.tsx';
 import { ProductionAlignmentPage } from './ProductionAlignment.tsx';
+import { EducationalPortal } from './EducationalPortal.tsx';
 import { clientEvents, recentUpdates, productionCategoryOf } from '../domain/productionCalendar.ts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BrandHeader } from '../components/BrandHeader.tsx';
@@ -38,6 +39,7 @@ import {
   CalendarCheck,
   CalendarDays,
   Clapperboard,
+  BookOpen,
   Images,
   MessageSquareWarning,
   FileDown,
@@ -56,6 +58,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   timeline: ChartGantt,
   calendar: CalendarDays,
   production: Clapperboard,
+  edu: BookOpen,
   gallery: Images,
   updates: Megaphone,
   documents: FileDown,
@@ -69,6 +72,7 @@ const TABS = [
   { id: 'timeline', label: 'Project Timeline' },
   { id: 'calendar', label: 'Production & Content Calendar' },
   { id: 'production', label: 'Production Alignment' },
+  { id: 'edu', label: 'Educational Content' },
   { id: 'gallery', label: 'Progress Gallery' },
   { id: 'updates', label: 'Updates & Announcements' },
   { id: 'documents', label: 'Documents & Reports' },
@@ -252,6 +256,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
                 {tab === 'timeline' && <ClientTimeline {...ctx} />}
                 {tab === 'calendar' && <CalendarPage events={byKind.events} user={user} fullItems={full ? portal.items : undefined} onLogin={onLogin} />}
                 {tab === 'production' && <ProductionAlignmentPage audience={audience} fullItems={full ? portal.items : undefined} onLogin={onLogin} />}
+                {tab === 'edu' && <EducationalPortal user={user} fullItems={full ? portal.items : undefined} onLogin={onLogin} go={go} />}
                 {tab === 'gallery' && <Gallery {...ctx} />}
                 {tab === 'updates' && <ClientUpdates {...ctx} />}
                 {tab === 'documents' && <ClientDocuments {...ctx} />}

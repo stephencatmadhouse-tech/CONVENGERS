@@ -119,7 +119,7 @@ export interface NotificationInput {
   documents?: ProjectDocument[];
   events?: CalendarEvent[];
   /** Production Alignment advisories (derived from episodes, construction milestones and production details). */
-  production?: { key: string; type: string; severity: 'critical' | 'warn' | 'info'; episodeId: string; episode: string; impact: string; action: string; date?: string; label: string; route?: string }[];
+  production?: { key: string; type: string; severity: 'critical' | 'warn' | 'info'; episodeId: string; episode: string; impact: string; action: string; date?: string; label: string; route?: string; responsible?: string }[];
   /** Daily Construction Reports and the person required to submit them (missing-report reminders). */
   dailyReports?: DailyReport[];
   dailyReporter?: DailyReporter | null;
@@ -394,8 +394,10 @@ export function buildNotifications(input: NotificationInput): AppNotification[] 
     );
 
   // Production Alignment advisories — directors / managers (all) and the production team
-  if (input.production && (scope === 'all' || input.viewer.role === 'production')) {
-    input.production.forEach((a) =>
+  if (input.production) {
+    const team = scope === 'all' || input.viewer.role === 'production';
+    // others (e.g. the technical resource person) receive the items naming them as responsible
+    input.production.filter((a) => team || (a.responsible && isAssignedTo({ owner: a.responsible }, input.viewer))).forEach((a) =>
       add({
         key: a.key,
         type: 'production',

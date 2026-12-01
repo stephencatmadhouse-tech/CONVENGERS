@@ -70,7 +70,7 @@ test('content calendar: episode shoots come from the episode database; projected
     assert.equal(s.start, e.shootStart);
   });
   // an episode without its own date never appears on the calendar from a construction projection
-  const noDate = { ...INITIAL_EPISODES.find((e) => e.number === 9)!, shootStart: '', shootEnd: '' };
+  const noDate = { ...INITIAL_EPISODES.find((e) => e.number === 6)!, shootStart: '', shootEnd: '' };
   const register = buildRegister({ ...base, episodes: INITIAL_EPISODES.map((e) => (e.id === noDate.id ? noDate : e)) }, TODAY);
   const p2 = buildProduction({ episodes: INITIAL_EPISODES.map((e) => (e.id === noDate.id ? noDate : e)), characters: INITIAL_CHARACTERS, register, records: [], today: TODAY });
   p2.calendar = calendarContent({ events: [], characters: INITIAL_CHARACTERS });

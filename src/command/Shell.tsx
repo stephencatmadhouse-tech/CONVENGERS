@@ -40,6 +40,7 @@ import {
   CalendarRange,
   type LucideIcon,
   Link2,
+  BookOpen,
 } from 'lucide-react';
 import { ROLE_LABEL, canOpenModule, landingModule } from '../auth/roles.ts';
 import { Procurement, Manpower } from './Operations.tsx';
@@ -67,6 +68,7 @@ import { DailyReports } from './DailyReport.tsx';
 import { NarrativeReports } from './Narrative.tsx';
 import { ProductionCalendarAdmin } from './ProductionCalendarAdmin.tsx';
 import { ProductionAlignmentAdmin, ProductionPortalSync } from './ProductionAlignmentAdmin.tsx';
+import { EducationalContent } from './EducationalContent.tsx';
 
 export type SlideKey = 'overview' | 'upcoming' | 'gf' | '2f' | '3f' | 'pours' | 'production' | 'episodes' | 'master' | 'methodology' | 'watch' | 'notes';
 
@@ -200,6 +202,21 @@ const RAW_SECTIONS: Section[] = [
       { id: 'calendar', label: 'Production calendar', slide: 'production' },
       { id: 'episodes', label: 'Episodes table', slide: 'episodes' },
       { id: 'alignment', label: 'Schedule alignment' },
+    ],
+  },
+  {
+    id: 'edu',
+    num: '05',
+    label: 'Educational Content',
+    title: 'Educational Content Episodes — Time-Sensitive',
+    sub: 'Episodes 1–24: topics, construction dependencies, shooting windows, readiness and clarifications. Construction progress triggers production awareness.',
+    tabs: [
+      { id: 'overview', label: 'Episode Overview' },
+      { id: 'manage', label: 'Episode Management' },
+      { id: 'time', label: 'Time-Sensitive Episodes' },
+      { id: 'readiness', label: 'Production Readiness' },
+      { id: 'calendar', label: 'Content Calendar' },
+      { id: 'pending', label: 'Pending Topics & Clarifications' },
     ],
   },
   {
@@ -359,6 +376,7 @@ const ORDER: [string, string][] = [
   ['milestones', 'Project Management'],
   ['construction', 'Construction Operations'],
   ['production', 'Construction Operations'],
+  ['edu', 'Construction Operations'],
   ['palign', 'Construction Operations'],
   ['site', 'Construction Operations'],
   ['procurement', 'Construction Operations'],
@@ -412,6 +430,7 @@ const ICONS: Record<string, LucideIcon> = {
   narrative: BookOpenText,
   prodcal: CalendarRange,
   palign: Link2,
+  edu: BookOpen,
 };
 
 export function parseRoute(hash: string): { section: string; tab?: string; param?: string } {
@@ -488,6 +507,8 @@ export function renderSectionBody(
         return <DailyReports key={tab?.id} tab={tab?.id} />;
       case 'prodcal':
         return <ProductionCalendarAdmin key={tab?.id} tab={tab?.id} />;
+      case 'edu':
+        return <EducationalContent key={tab?.id} tab={tab?.id} param={route.param} />;
       case 'palign':
         return <ProductionAlignmentAdmin key={tab?.id} tab={tab?.id} param={route.param} />;
       case 'narrative':

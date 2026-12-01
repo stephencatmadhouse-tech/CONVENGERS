@@ -803,6 +803,42 @@ export interface EpisodeProduction {
   history?: ProdChange[];
   /** CONFIG document only: reminder days before a shoot (e.g. [7, 3, 1, 0]). */
   reminderDays?: number[];
+  /** Educational content details (defaults come from the meeting notes until edited). */
+  edu?: EduData;
+  /** Script / content approvals — directors and managers only. */
+  eduApproval?: {
+    script?: { by: string; at: string };
+    content?: { status: 'Approved' | 'Revisions Requested'; by: string; at: string; note?: string };
+  };
   updatedAt?: string;
   updatedBy?: string;
+}
+
+export type EduTopicStatus = 'Confirmed' | 'Proposed' | 'For Clarification' | 'For Confirmation' | 'Pending';
+export type EduCheckKey = 'techVerified' | 'eduFootage' | 'filmSegment' | 'editing' | 'finalReview' | 'published';
+export interface EduClarification {
+  id: string;
+  text: string;
+  status: 'Open' | 'Answered';
+  assignedTo?: string;
+  answer?: string;
+  answeredBy?: string;
+  answeredAt?: string;
+}
+export interface EduData {
+  title?: string;
+  topic?: string;
+  description?: string;
+  objective?: string;
+  topicStatus?: EduTopicStatus;
+  points?: string[];
+  clarifications?: EduClarification[];
+  references?: string[];
+  techPerson?: string;
+  siteCondition?: string;
+  dependencyNote?: string;
+  targetCompletion?: string;
+  notes?: string;
+  attachments?: { fileId: string; title: string }[];
+  checklist?: Partial<Record<EduCheckKey, boolean>>;
 }
