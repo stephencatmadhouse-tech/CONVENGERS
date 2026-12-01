@@ -41,6 +41,7 @@ import {
   episodesOn,
   kpis,
   monthPlan,
+  castConflicts,
   onTrack,
   productionWindows,
   rangeText,
@@ -53,9 +54,11 @@ import {
   type MonthPlan,
 } from '../domain/productionAlignment.ts';
 import { addDays, diffDays, fmtDate, fmtRange, monthRange, weekRange } from '../domain/dates.ts';
-import { monthGrid } from '../domain/productionCalendar.ts';
+import { monthGrid, CATEGORY } from '../domain/productionCalendar.ts';
 import { useStore } from '../firebase/useStore.ts';
 import { productionPortalStore } from '../firebase/opsStores.ts';
+import { LOGO_SVG } from '../constants/assets.ts';
+import { calendarItems } from '../domain/contentCalendar.ts';
 import '../command/prodCalendar.css';
 import './productionAlignment.css';
 
@@ -1936,56 +1939,191 @@ const PresentationMode: React.FC<{ data: PortalProduction; months: string[]; sta
 // ---------------------------------------------------------------------------
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export function monthlySummaryHtml(data: PortalProduction, key: string): string {
+const TONE_BG: Record<string, [string, string]> = {
+  green: ['#e7f6ee', '#166534'],
+  yellow: ['#fef6dc', '#854d0e'],
+  orange: ['#fff0e3', '#9a3412'],
+  red: ['#fde8e8', '#991b1b'],
+  gray: ['#f1f2f5', '#374151'],
+};
+
+export function monthlySummaryHtml(data: PortalProduction, key: string, logoUrl = LOGO_SVG): string {
   const p = monthPlan(data, key);
-  const row = (e: PPEpisode) =>
-    `<tr><td><span class="dot" style="background:${LIGHT[e.light].color}"></span>${esc(e.code)}</td><td>${esc(e.title)}</td><td>${esc(when(e.shown))}<br><small>${esc(KIND_LABEL[e.shown?.kind || 'target'])}</small></td><td>${esc(
-      CLASS_LABEL[e.classification]
-    )}</td><td>${esc(e.cast.map((c) => c.name).join(', ') || AWAITING)}</td><td>${esc(e.director || AWAITING)}</td><td>${esc(
-      e.milestoneIds.map((id) => data.milestones.find((m) => m.id === id)?.name || '').filter(Boolean).join('; ') || (e.classification === 'time' ? AWAITING : '—')
-    )}</td><td>${esc(e.status)}<br><small>${e.readiness.pct}% ready</small></td></tr>`;
-  const list = (items: string[], empty: string) => (items.length ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="dim">${esc(empty)}</p>`);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Production Alignment – ${esc(monthName(key))}</title>
+  const { start, end } = monthRange(`${key}-01`);
+  const conflictsT = castConflicts(data, start, end);
+  const actorOf = (name: string) => data.characters.find((c) => c.name === name)?.actor;
+  const msName = (id: string) => data.milestones.find((m) => m.id === id)?.name || '';
+  const open = p.shoots.filter((e) => e.status !== 'Completed');
+  const printed = new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const asOf = new Date(data.asOf).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const attention = p.reschedule.length > 0 || conflictsT.length > 0;
+  const plural = (n: number, w: string, ws = `${w}s`) => `${n} ${n === 1 ? w : ws}`;
+
+  // highlights (facts only)
+  const hl: string[] = [];
+  hl.push(`<b>${plural(p.shoots.length, 'educational shoot')}</b> on the calendar — ${p.confirmed.length} confirmed, ${p.pending.length} awaiting director approval${p.completed.length ? `, ${p.completed.length} already filmed` : ''}.`);
+  if (open.length) hl.push(open.length === p.time.length ? `All ${plural(open.length, 'shoot')} depend on construction progress.` : `${p.time.length} depend on construction progress; ${p.flexible.length} can be filmed independently (studio or indoor).`);
+  if (p.construction.length) hl.push(`${plural(p.construction.length, 'construction milestone')} to anticipate${p.construction[0] ? `, starting with <b>${esc(p.construction[0].name)}</b> (${esc(fmtRange(p.construction[0].start, p.construction[0].finish))})` : ''}.`);
+  hl.push(`${plural(p.ready.length, 'episode')} ready for filming; <b>${plural(p.reschedule.length, 'episode')} need${p.reschedule.length === 1 ? 's' : ''} a schedule adjustment</b>.`);
+  if (p.characters.length) hl.push(`${plural(p.characters.length, 'character')} required; ${plural(p.pendingAvailability, 'availability confirmation')} pending.`);
+  hl.push(conflictsT.length ? `<b>${plural(conflictsT.length, 'talent conflict')}</b> to resolve.` : 'No talent conflicts.');
+
+  const tile = (v: number | string, label: string, sub: string, tone = '') => `<div class="tile ${tone}"><b>${v}</b><span>${label}</span><small>${sub}</small></div>`;
+  const badge = (light: string, text: string) => `<span class="badge" style="background:${TONE_BG[light]?.[0]};color:${TONE_BG[light]?.[1]}">${esc(text)}</span>`;
+  const bar = (pct: number) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
+  const names = (e: PPEpisode) => {
+    const n = e.cast.map((c) => c.name);
+    if (!n.length) return `<span class="dim">${AWAITING}</span>`;
+    return `<b>${n.length}</b> · ${esc(n.slice(0, 4).join(', '))}${n.length > 4 ? ` <span class="dim">+${n.length - 4} more</span>` : ''}`;
+  };
+  const row = (e: PPEpisode) => `<tr>
+<td class="nowrap"><span class="dot" style="background:${LIGHT[e.light].color}"></span><b>${esc(e.code)}</b></td>
+<td><b>${esc(e.title)}</b>${e.topic ? `<div class="dim">${esc(e.topic)}</div>` : ''}<div class="tag ${e.classification}">${esc(CLASS_LABEL[e.classification])}</div></td>
+<td>${esc(when(e.shown))}<div class="dim">${esc(KIND_LABEL[e.shown?.kind || 'target'])}</div></td>
+<td>${names(e)}</td>
+<td>${esc(e.director || AWAITING)}</td>
+<td class="small">${esc(e.milestoneIds.map(msName).filter(Boolean).join('; ') || (e.classification === 'time' ? AWAITING : 'Not required'))}</td>
+<td>${badge(e.light, e.status)}<div class="ready">${bar(e.readiness.pct)}<span>${e.readiness.pct}% ready</span></div></td>
+</tr>`;
+
+  // other production activities (meetings, rehearsals, deadlines, announcements, talent)
+  const others = data.calendar
+    ? calendarItems(data)
+        .filter((i) => i.source !== 'episode' && i.start <= end && i.end >= start)
+        .slice(0, 30)
+    : [];
+  const otherRows = others
+    .map(
+      (i) => `<tr><td class="nowrap">${esc(i.start === i.end ? fmtDate(i.start) : fmtRange(i.start, i.end))}${i.startTime ? `<div class="dim">${esc(i.startTime)}</div>` : ''}</td>
+<td><b>${esc(i.title)}</b>${i.location ? `<div class="dim">${esc(i.location)}</div>` : ''}</td>
+<td><span class="cat" style="--c:${CATEGORY[i.category]?.color || '#6b7280'}">${esc(CATEGORY[i.category]?.label || i.category)}</span></td>
+<td class="small">${esc(i.people.map((x) => x.name).join(', ') || '—')}</td>
+<td class="small">${esc(i.status)}</td></tr>`
+    )
+    .join('');
+
+  const msRows = p.construction
+    .map((m) => {
+      const tone = m.delayed ? 'red' : m.status === 'Completed' ? 'green' : m.status === 'Ongoing' ? 'yellow' : 'gray';
+      return `<tr><td><b>${esc(m.name)}</b>${m.baselineFinish && m.baselineFinish !== m.finish ? `<div class="dim">Originally ${esc(fmtDate(m.baselineFinish))}</div>` : ''}</td><td class="nowrap">${esc(fmtRange(m.start, m.finish))}</td><td>${badge(tone, m.delayed ? 'Delayed' : m.status)}${m.confirmed ? '' : '<div class="dim">projected</div>'}</td></tr>`;
+    })
+    .join('');
+  const ul = (items: string[], empty: string) => (items.length ? `<ul>${items.join('')}</ul>` : `<p class="dim">${esc(empty)}</p>`);
+
+  return `<!doctype html><html><head><meta charset="utf-8"><title>CONVENGERS Production Alignment — ${esc(monthName(key))}</title>
 <style>
-body{font-family:Inter,Segoe UI,Arial,sans-serif;color:#111827;margin:28px;font-size:12px}
-h1{font-size:20px;margin:0;letter-spacing:.02em}h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #d1d5db;padding-bottom:4px}
-.sub{color:#4b5563;margin:2px 0 14px}.dim{color:#6b7280}table{width:100%;border-collapse:collapse}th,td{border:1px solid #d1d5db;padding:5px 6px;vertical-align:top;text-align:left}
-th{background:#f3f4f6;font-size:11px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.k{display:flex;gap:10px;flex-wrap:wrap}
-.k div{border:1px solid #d1d5db;border-radius:8px;padding:8px 12px;min-width:110px}.k b{display:block;font-size:20px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-ul{margin:4px 0;padding-left:18px}small{color:#6b7280}@media print{body{margin:12mm}}
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:11.5px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff}
+.sheet{width:100%;border-collapse:collapse}
+.sheet>thead td{height:12mm}.sheet>tfoot td{height:16mm}
+.sheet>tbody>tr>td{padding:0 14mm}
+.foot{position:fixed;left:14mm;right:14mm;bottom:6mm;display:flex;justify-content:space-between;gap:10px;border-top:1px solid #e5e7eb;padding-top:5px;font-size:9.5px;color:#6b7280}
+.band{display:flex;align-items:center;gap:16px;background:#1e1b4b;color:#fff;border-radius:14px;padding:14px 18px;position:relative;overflow:hidden}
+.band:after{content:'';position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(112,38,200,.55),rgba(112,38,200,0) 70%)}
+.band img{width:64px;height:64px;border-radius:14px;object-fit:cover;border:2px solid rgba(255,255,255,.25);flex:none}
+.brand{font-size:10px;font-weight:800;letter-spacing:.22em;color:#c4b5fd}
+.band h1{margin:2px 0 0;font-size:21px;letter-spacing:.03em}
+.band p{margin:2px 0 0;color:#d1d5ee;font-size:12px}
+.band .right{margin-left:auto;text-align:right;position:relative;z-index:1}
+.pill{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:#16a34a;color:#fff}
+.pill.att{background:#f59e0b;color:#1f2937}
+.band .right small{display:block;margin-top:6px;color:#c7c9e6;font-size:10px}
+.hl{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:#f7f5fd;border:1px solid #e4dcf7}
+.hl h2{margin:0 0 4px;border:0;padding:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7026c8}
+.hl ul{margin:0;padding-left:16px}.hl li{margin:1px 0}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0 4px}
+.tile{border:1px solid #e5e7eb;border-top:3px solid #7026c8;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
+.tile b{font-size:22px;line-height:1.1;color:#1e1b4b}.tile span{font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#374151}.tile small{color:#6b7280;font-size:10px}
+.tile.warn{border-top-color:#f59e0b}.tile.bad{border-top-color:#dc2626}.tile.good{border-top-color:#16a34a}
+h2{font-size:12.5px;margin:16px 0 6px;color:#1e1b4b;letter-spacing:.02em;border-bottom:2px solid #1e1b4b;padding-bottom:3px}
+table.t{width:100%;border-collapse:collapse}
+table.t th{background:#1e1b4b;color:#fff;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:5px 6px}
+table.t td{border-bottom:1px solid #e5e7eb;padding:6px;vertical-align:top}
+table.t tr{break-inside:avoid}
+table.t tbody tr:nth-child(even) td{background:#fafafc}
+.dim{color:#6b7280;font-size:10px}.small{font-size:10.5px}.nowrap{white-space:nowrap}.num{text-align:center}.warn{color:#b45309;font-weight:700}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.tag{display:inline-block;margin-top:3px;font-size:9px;font-weight:700;padding:1px 6px;border-radius:4px;background:#eef0f3;color:#374151}
+.tag.time{background:#1e1b4b;color:#fff}
+.badge{display:inline-block;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px}
+.ready{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:9.5px;color:#6b7280;white-space:nowrap}
+.chars{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.ch{display:flex;justify-content:space-between;gap:8px;padding:4px 2px;border-bottom:1px solid #eef0f3;font-size:10.5px}
+.bar{display:inline-block;width:34px;height:5px;border-radius:9px;background:#e5e7eb;overflow:hidden}.bar i{display:block;height:100%;background:#7026c8}
+.cat{display:inline-block;font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:99px;border-left:3px solid var(--c);background:#f3f4f6}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:5px;font-size:9.5px;color:#6b7280}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+ul{margin:4px 0;padding-left:16px}li{margin:3px 0}
+.note{margin:6px 0 0;font-size:9.5px;color:#6b7280}
+.keep{break-inside:avoid}
 </style></head><body>
-<h1>CONVENGERS PRODUCTION ALIGNMENT</h1>
-<p class="sub">Monthly Production Summary · ${esc(monthName(key))} · Data as of ${esc(new Date(data.asOf).toLocaleString('en-US'))}</p>
-<p>${esc(monthSummaryText(p))}</p>
-<div class="k"><div><b>${p.shoots.length}</b>shoots</div><div><b>${p.confirmed.length}</b>confirmed</div><div><b>${p.pending.length}</b>pending</div><div><b>${p.time.length}</b>time-sensitive</div><div><b>${p.flexible.length}</b>flexible</div><div><b>${p.ready.length}</b>ready</div><div><b>${p.reschedule.length}</b>to reschedule</div></div>
+<div class="foot"><span>CONVENGERS Bahay Build · Production Alignment — Monthly Production Summary · ${esc(monthName(key))}</span><span>Printed ${esc(printed)}</span></div>
+<table class="sheet"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>
+
+<div class="band">
+  <img src="${esc(logoUrl)}" alt="CONVENGERS">
+  <div>
+    <div class="brand">CONVENGERS · BAHAY BUILD</div>
+    <h1>Production Alignment</h1>
+    <p>Monthly Production Summary · <b>${esc(monthName(key))}</b></p>
+  </div>
+  <div class="right"><span class="pill ${attention ? 'att' : ''}">${attention ? 'Attention needed' : 'On track'}</span><small>Data as of ${esc(asOf)}</small></div>
+</div>
+
+<div class="hl keep"><h2>Highlights</h2><ul>${hl.map((h) => `<li>${h}</li>`).join('')}</ul></div>
+
+<div class="tiles">
+${tile(p.shoots.length, 'Shoots', `${p.confirmed.length} confirmed · ${p.pending.length} pending`)}
+${tile(p.time.length, 'Time-sensitive', `${p.flexible.length} flexible`)}
+${tile(p.ready.length, 'Ready', 'for filming', p.ready.length ? 'good' : '')}
+${tile(p.reschedule.length, 'Reschedule', 'need adjustment', p.reschedule.length ? 'warn' : '')}
+${tile(p.characters.length, 'Characters', `${p.pendingAvailability} confirmations pending`, p.pendingAvailability ? 'warn' : '')}
+${tile(conflictsT.length, 'Conflicts', 'talent double-booked', conflictsT.length ? 'bad' : 'good')}
+</div>
+
 <h2>Educational shoots</h2>
-${p.shoots.length ? `<table><thead><tr><th>Episode</th><th>Title</th><th>Shoot date</th><th>Classification</th><th>Characters</th><th>Director</th><th>Construction milestone</th><th>Status</th></tr></thead><tbody>${p.shoots.map(row).join('')}</tbody></table>` : '<p class="dim">No shoots this month.</p>'}
-<div class="cols"><div>
-<h2>Construction milestones</h2>
-${list(
-  p.construction.map((m) => `${m.name} — ${fmtRange(m.start, m.finish)} · ${m.delayed ? 'Delayed' : m.status}${m.actualFinish ? ` (completed ${fmtDate(m.actualFinish)})` : ''}`),
-  'No linked construction milestones this month.'
+${
+  p.shoots.length
+    ? `<table class="t"><thead><tr><th>Episode</th><th>Title &amp; topic</th><th>Shoot date</th><th>Characters</th><th>Director</th><th>Construction link</th><th>Status</th></tr></thead><tbody>${p.shoots.map(row).join('')}</tbody></table>
+<div class="legend">${LIGHTS.map((l) => `<span><span class="dot" style="background:${l.color}"></span>${esc(l.note)}</span>`).join('')}</div><p class="note">Prepared from the CONVENGERS Bahay Build project records. Construction dates are reference dates; shoot dates are confirmed by the director. “${AWAITING}” marks details not yet recorded.</p>`
+    : '<p class="dim">No educational shoots this month.</p>'
+}
+
+${others.length ? `<h2>Other production activities</h2><table class="t"><thead><tr><th>Date</th><th>Activity</th><th>Category</th><th>Characters</th><th>Status</th></tr></thead><tbody>${otherRows}</tbody></table>` : ''}
+
+<div class="cols">
+<div class="keep">
+<h2>Construction milestones to anticipate</h2>
+${msRows ? `<table class="t"><thead><tr><th>Milestone</th><th>Dates</th><th>Status</th></tr></thead><tbody>${msRows}</tbody></table>` : '<p class="dim">No linked construction milestones this month.</p>'}
+<h2>Talent conflicts</h2>
+${ul(
+  conflictsT.map((c) => `<li><b>${esc(c.a.code)}</b> (${esc(c.a.location || '—')}) and <b>${esc(c.b.code)}</b> (${esc(c.b.location || '—')}) overlap at different locations — ${esc(c.characters.slice(0, 4).join(', '))}${c.characters.length > 4 ? ` +${c.characters.length - 4}` : ''}</li>`),
+  'No character is booked on two shoots at different places.'
 )}
-<h2>Character involvement</h2>
-${list(
-  p.characters.map((c) => `${c.name} — ${c.days} filming day${c.days === 1 ? '' : 's'}${c.pending ? ` (${c.pending} pending)` : ''}`),
-  'No characters required.'
-)}
-</div><div>
+</div>
+<div class="keep">
 <h2>Director's priorities</h2>
-${list(
-  p.priorities.map((e) => `${e.code} ${e.title} — ${e.lightReason}`),
-  'All episodes aligned.'
+${ul(
+  p.priorities.map((e) => `<li><span class="dot" style="background:${LIGHT[e.light].color}"></span><b>${esc(e.code)} ${esc(e.title)}</b> — ${esc(e.lightReason)}</li>`),
+  'All episodes this month are aligned.'
 )}
-<h2>Schedule conflicts</h2>
-${list(p.conflicts, 'No schedule conflicts.')}
 <h2>Requiring creative direction</h2>
-${list(
-  p.creative.map((e) => `${e.code} ${e.title}`),
-  'Scripts and talking points ready.'
+${ul(
+  p.creative.map((e) => `<li><b>${esc(e.code)}</b> ${esc(e.title)} — <span class="dim">needs</span> ${esc(e.checklist.filter((c) => (c.id === 'script' || c.id === 'talkingPoints') && !c.done).map((c) => (c.id === 'script' ? 'script' : 'talking points')).join(', '))}</li>`),
+  'Scripts and talking points are ready.'
 )}
-</div></div>
-<script>window.onload=function(){setTimeout(function(){window.print()},250)}</script>
+</div>
+</div>
+
+<div class="keep">
+<h2>Character involvement</h2>
+${p.characters.length ? `<div class="chars">${p.characters.map((c) => `<div class="ch"><span><b>${esc(c.name)}</b>${actorOf(c.name) ? ` <span class="dim">· ${esc(actorOf(c.name)!)}</span>` : ''}</span><span class="nowrap">${c.days} day${c.days === 1 ? '' : 's'}${c.pending ? ` · <span class="warn">${c.pending} pending</span>` : ''}</span></div>`).join('')}</div>` : '<p class="dim">No characters required this month.</p>'}
+</div>
+
+</td></tr></tbody></table>
+<script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
 </body></html>`;
 }
 
@@ -1996,7 +2134,8 @@ export function printMonthlySummary(data: PortalProduction, key: string): void {
     return;
   }
   w.document.open();
-  w.document.write(monthlySummaryHtml(data, key));
+  // absolute logo address: the print window has no page of its own to resolve relative paths against
+  w.document.write(monthlySummaryHtml(data, key, new URL(LOGO_SVG, window.location.href).href));
   w.document.close();
 }
 
