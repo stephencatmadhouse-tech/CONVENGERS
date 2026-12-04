@@ -220,6 +220,7 @@ function newStore() {
 
 let STORE = null;
 let artifactNS = null;
+let downloadsNS = null;
 let dirtyFile = false;
 
 function loadStore() {
@@ -1263,17 +1264,24 @@ function buildHTML() {
   if (a < 0 || b < 0) throw new Error('Deck source not found');
   return SOURCE_HTML.slice(0, a + open.length) + serialize() + SOURCE_HTML.slice(b);
 }
-function download(name, text, type) {
+async function download(name, text, type) {
+  if (downloadsNS) {
+    // Inside the Claude artifact viewer the frame cannot download directly; the platform asks the viewer to confirm.
+    try { await downloadsNS.save({ filename: name, data: text }); return true; }
+    catch (e) { const c = (e && e.code) || ''; if (c !== 'unavailable' && c !== 'not_granted') { toast(c === 'declined' ? 'Download cancelled.' : 'Could not save the file (' + (c || 'error') + ').'); return false; } }
+  }
   const blob = new Blob([text], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return true;
 }
-function doDownload() {
-  try { download('Convengers-Bahay-Build_Monthly-Alignment_' + R_month() + '.html', buildHTML(), 'text/html'); dirtyFile = false; updateSaveState(); toast('Deck downloaded with all monthly data. Open it in any browser.'); }
-  catch (e) { toast('Could not build the file: ' + e.message); }
+async function doDownload() {
+  let html;
+  try { html = buildHTML(); } catch (e) { toast('Could not build the file: ' + e.message); return; }
+  if (await download('Convengers-Bahay-Build_Monthly-Alignment_' + R_month() + '.html', html, 'text/html')) { dirtyFile = false; updateSaveState(); toast('Deck downloaded with all monthly data. Open it in any browser.'); }
 }
-function doExport() { download('convengers-monthly-data_' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(STORE, null, 1), 'application/json'); toast('Data exported.'); }
+async function doExport() { if (await download('convengers-monthly-data_' + todayIso() + '.json', JSON.stringify(STORE, null, 1), 'application/json')) toast('Data exported.'); }
 function doImport(file) {
   const fr = new FileReader();
   fr.onload = () => {
@@ -1438,6 +1446,7 @@ updateSaveState();
 dirtyFile = false; updateSaveState();
 if (window.claude && typeof window.claude.use === 'function') {
   window.claude.use('artifact').then((ns) => { artifactNS = ns || null; }).catch(() => { artifactNS = null; });
+  window.claude.use('downloads').then((ns) => { downloadsNS = ns || null; }).catch(() => { downloadsNS = null; });
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (UI.slide === 8) drawLinks('9'); });
 })();
