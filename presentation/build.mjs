@@ -12,7 +12,7 @@
  * opened from disk, emailed, or published as a private artifact. It is NOT
  * placed under public/ because it contains project data.
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +30,9 @@ const swap = (token, value) => {
   html = html.split(token).join(value);
 };
 swap('__BASELINE__', baseline);
+// Reporting data: every month's report, embedded so the deck opens with it (src/data/store.json)
+const storeFile = src('data/store.json');
+swap('__DECK_DATA__', existsSync(storeFile) ? JSON.stringify(JSON.parse(readFileSync(storeFile, 'utf8'))).replace(/</g, '\\u003c') : 'null');
 swap('__IMG_EMBLEM__', dataUri('img/emblem.jpg', 'image/jpeg'));
 swap('__IMG_WORDMARK__', dataUri('img/wordmark.jpg', 'image/jpeg'));
 swap('__IMG_HOUSE__', dataUri('img/house.webp', 'image/webp'));

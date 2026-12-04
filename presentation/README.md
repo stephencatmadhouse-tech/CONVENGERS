@@ -71,6 +71,11 @@ Edits also auto-save in the browser (`localStorage`). Two other ways to move dat
   * unconfirmed cast
   * work stoppages
   * key site events with no educational coverage linked
+* **November 2026 is filled from the PM's approved reports:**
+  * Monthly Project Report — November 2026.
+  * Weekly Accomplishment Reports for Nov 2–8, 9–15, 16–22 and 23–29.
+  * Month-end figures come from the latest week (Nov 23–29), because the monthly report was generated on Nov 15.
+  * Slide 2 lists the sources.
 * **Baseline data is tagged.** The November 2026 report starts from the Master Project Tracker snapshot of Nov 9, 2026 (`src/db/seedData.ts`): milestones, December look-ahead dates, episodes 1–24 and their target shoot windows, and episode remarks.
   * Each imported item is tagged **Tracker baseline** until the PM marks it **✓ Verified**.
   * **History & files → Reset this month to the tracker baseline** restores it.
@@ -81,7 +86,8 @@ Edits also auto-save in the browser (`localStorage`). Two other ways to move dat
 |---|---|
 | `src/deck.html` | Page shell and all styles (design tokens at the top) |
 | `src/deck.js` | Data model, slide renderers, calendars, alerts, editor, history, save/load |
-| `src/baseline.json` | Tracker baseline used for a fresh deck |
+| `src/baseline.json` | Tracker baseline, used by **Reset this month to the tracker baseline** |
+| `src/data/store.json` | The reporting data the deck opens with: every month's report. To put browser edits back into the repository, use **Export data (.json)**, save the file here, then rebuild. |
 | `src/img/` | Official Convengers emblem and wordmark, plus Bahay Build house illustrations from `public/assets/journey/`, with backgrounds removed |
 
 Rebuild after any change:

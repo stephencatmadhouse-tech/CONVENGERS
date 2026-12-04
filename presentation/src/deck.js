@@ -311,7 +311,8 @@ function autoAlerts() {
     if (m.status === 'completed') return;
     const end = m.end || m.start;
     if (!m.start) return;
-    if (end < A) push({ key: 'mp' + m.id, issue: 'Milestone date passed — status not updated: ' + m.label + ' (' + fmtRange(m.start, m.end) + ')', workstream: 'Construction', action: 'Record the actual status, or the revised target date', owner: m.owner || '', target: A, severity: m.critical ? 'High' : 'Medium' });
+    if (end < A && m.status === 'delayed') push({ key: 'mp' + m.id, issue: 'Milestone delayed — no revised date yet: ' + m.label + ' (was ' + fmtRange(m.start, m.end) + ')', workstream: 'Construction', action: 'Set the revised target date in the milestone register', owner: m.owner || '', target: A, severity: m.critical ? 'High' : 'Medium' });
+    else if (end < A) push({ key: 'mp' + m.id, issue: 'Milestone date passed — status not updated: ' + m.label + ' (' + fmtRange(m.start, m.end) + ')', workstream: 'Construction', action: 'Record the actual status, or the revised target date', owner: m.owner || '', target: A, severity: m.critical ? 'High' : 'Medium' });
     else if (m.start >= A && diffDays(A, m.start) <= 14) push({ key: 'ma' + m.id, issue: 'Construction milestone approaching in ' + diffDays(A, m.start) + ' days: ' + m.label, workstream: 'Construction', action: 'Confirm readiness and check whether an educational shoot should cover it', owner: m.owner || '', target: m.start, severity: m.critical ? 'High' : 'Medium' });
   });
   r.integration.timeSensitive.forEach((t) => {
@@ -467,7 +468,7 @@ function s2() {
         <div class="kpi"><div class="v" style="color:${cc.critical ? 'var(--red)' : 'var(--text)'}">${cc.critical}</div><div class="l">Critical concerns</div><div class="s">${cc.concerns} open in total</div></div>
       </div>
       ${progress}
-      <div class="exsum" style="margin-top:14px;font-size:20px">${val(c.summary, 'Construction status summary')}</div>
+      <div class="scroll" data-minzoom=".67" style="margin-top:14px"><div class="exsum" style="font-size:20px">${val(c.summary, 'Construction status summary')}</div></div>
     </div>
     <div class="panel P wspanel rise d2" data-go="5" role="button" tabindex="0">
       <div class="wshead"><div class="icn">${ICON.clap}</div><div class="big"><small>Workstream 02</small>Production</div><div class="go">${healthChip(p.status, true)}<span class="golink">Open report →</span></div></div>
@@ -480,14 +481,15 @@ function s2() {
       </div>
       <div class="phase" style="margin-bottom:6px"><b>Episode tracker</b>${pc.reported ? `${pc.reported} of ${pc.total} episodes reported` : `<span class="ph">No episode stages reported yet</span>`}</div>
       <div class="epstrip">${strip}</div>
-      <div class="exsum" style="margin-top:14px;font-size:20px">${val(p.summary, 'Production status summary')}</div>
+      <div class="scroll" data-minzoom=".67" style="margin-top:14px"><div class="exsum" style="font-size:20px">${val(p.summary, 'Production status summary')}</div></div>
     </div>
    </div>
    <div class="healthbar rise d3">
     <div class="panel" style="padding:16px 18px"><div class="ptitle" style="font-size:22px;margin-bottom:10px">Overall project health ${healthChip(r.overall.health)}</div>
       <div class="hlegend">${['green', 'yellow', 'red', 'gray'].map((h) => `<div class="hcell ${h} ${r.overall.health === h ? 'on' : ''}"><div class="dot"></div><b>${HEALTH[h].label}</b><small>${{ green: 'Green', yellow: 'Yellow', red: 'Red', gray: 'Gray' }[h]}</small></div>`).join('')}</div></div>
     <div class="panel" style="padding:16px 22px"><div class="ptitle" style="font-size:22px;margin-bottom:8px">Executive summary</div>
-      <div class="exsum">${val(r.overall.summary, 'Two to three sentences on the current condition of the project — written by the PM')}</div>
+      <div class="exsum" style="font-size:20px;line-height:1.38">${val(r.overall.summary, 'Two to three sentences on the current condition of the project — written by the PM')}</div>
+      ${r.info.note ? `<div class="integrity" style="text-transform:none;letter-spacing:.02em"><b style="color:var(--yellow);text-transform:uppercase;letter-spacing:.08em">Sources</b> ${esc(r.info.note)}</div>` : ''}
       ${baselineCount ? `<div class="integrity"><span class="src">Tracker baseline</span> ${baselineCount} items were imported from the ${esc(r.meta.baseline || 'Master Project Tracker')} — verify before presenting.</div>` : ''}
     </div>
    </div>
@@ -568,17 +570,17 @@ function s4() {
   <div class="sbody" style="gap:16px">
    <div class="g3 rise d1" style="flex:1;min-height:250px">
     <div class="panel C"><div class="ptitle"><span class="tag">A</span>Monthly accomplishments<span class="cnt">${c.accomplishments.filter(passBasis).length}</span></div>
-      <div class="scroll">${listRows(c.accomplishments, accIcon, emptyBox('No accomplishments entered for ' + monthLabel(R_month()), ['Completed construction activities', 'Approved drawings & documents', 'Completed inspections', 'Procurement accomplishments', 'Important site developments'], true))}</div>${pencil('construction')}</div>
+      <div class="scroll" data-minzoom=".67">${listRows(c.accomplishments, accIcon, emptyBox('No accomplishments entered for ' + monthLabel(R_month()), ['Completed construction activities', 'Approved drawings & documents', 'Completed inspections', 'Procurement accomplishments', 'Important site developments'], true))}</div>${pencil('construction')}</div>
     <div class="panel C"><div class="ptitle"><span class="tag">B</span>Ongoing activities<span class="cnt">${c.ongoing.filter(passBasis).length}</span></div>
-      <div class="scroll">${listRows(c.ongoing, ongIcon, emptyBox('No ongoing activities entered', ['Current construction activities', 'Engineering coordination', 'Design finalization', 'Procurement & deliveries', 'Contractor activities'], true))}</div>${pencil('construction')}</div>
+      <div class="scroll" data-minzoom=".67">${listRows(c.ongoing, ongIcon, emptyBox('No ongoing activities entered', ['Current construction activities', 'Engineering coordination', 'Design finalization', 'Procurement & deliveries', 'Contractor activities'], true))}</div>${pencil('construction')}</div>
     <div class="panel C"><div class="ptitle"><span class="tag">C</span>Pending activities<span class="cnt">${c.pending.filter(passBasis).length}</span></div>
-      <div class="scroll">${listRows(c.pending, penIcon, emptyBox('No pending items entered', ['Pending approvals', 'Outstanding drawings', 'Pending procurement', 'Required decisions', 'Activities awaiting coordination'], true))}</div>${pencil('construction')}</div>
+      <div class="scroll" data-minzoom=".67">${listRows(c.pending, penIcon, emptyBox('No pending items entered', ['Pending approvals', 'Outstanding drawings', 'Pending procurement', 'Required decisions', 'Activities awaiting coordination'], true))}</div>${pencil('construction')}</div>
    </div>
    <div class="panel C rise d2" style="flex:none;padding-bottom:8px"><div class="ptitle"><span class="tag">D</span>Construction milestone tracker
       <div class="tl-legend"><span><i style="background:var(--green)"></i>Completed</span><span><i style="background:var(--yellow)"></i>Current</span><span><i style="background:#0d0f13;box-shadow:0 0 0 2px #c8ced8"></i>Upcoming</span><span><i style="background:var(--red)"></i>Delayed / confirm</span><span style="color:var(--red)">▼ Critical date</span></div></div>
       ${milestoneTimeline(c.milestones)}${pencil('milestones')}</div>
    <div class="panel C rise d3" style="flex:.5;min-height:150px"><div class="ptitle"><span class="tag">E</span>Construction concerns<span class="cnt">${concerns.filter((x) => isOpen(x.status)).length} open</span></div>
-      <div class="scroll">${concerns.length ? `<table class="t"><tr><th></th><th>Identified issue</th><th>Impact on the project</th><th>Responsible</th><th>Required action</th><th>Target</th><th>Status</th></tr>
+      <div class="scroll" data-minzoom=".67">${concerns.length ? `<table class="t"><tr><th></th><th>Identified issue</th><th>Impact on the project</th><th>Responsible</th><th>Required action</th><th>Target</th><th>Status</th></tr>
         ${concerns.map((x) => `<tr><td class="strip"><i style="background:${sevColor(x.severity)}"></i></td><td><b>${esc(x.issue)}</b> ${srcTag(x.src)}</td><td>${val(x.impact, 'Impact')}</td><td>${val(x.owner, 'Assign')}</td><td>${val(x.action, 'Action')}</td><td>${x.target ? esc(fmtD(x.target, true)) : ph('Date')}</td><td><span class="sev ${cap(x.severity)}">${esc(cap(x.severity))}</span><br><span style="font-family:var(--f-cond);font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">${esc(x.status || 'Open')}</span></td></tr>`).join('')}</table>`
         : emptyBox('No construction concerns logged for this period', null)}</div>${pencil('concerns')}</div>
   </div>${foot(3)}`;
@@ -603,12 +605,12 @@ function s5() {
    <div style="display:flex;align-items:center;gap:14px;flex:none" class="rise d2"><span class="flag" style="margin:0">${ICON.cam.replace('<svg', '<svg width="16" height="16"')} May affect production shooting</span><span style="font-family:var(--f-cond);font-size:18px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase">${shootCount} activit${shootCount === 1 ? 'y' : 'ies'} flagged · every activity shows its basis — confirm owners &amp; approvals</span></div>
    <div class="weeks rise d3">${wr.map(([s, e], i) => {
       const wk = items.filter((l) => +l.week === i + 1);
-      return `<div class="week"><h4>Week ${i + 1}<small>${esc(fmtD(s))} – ${esc(fmtD(e))}</small></h4><div class="scroll">${wk.length ? wk.map((l) => `<div class="act ${l.affectsShoot ? 'shoot' : ''}" data-open="look:${esc(l.id)}">
+      return `<div class="week"><h4>Week ${i + 1}<small>${esc(fmtD(s))} – ${esc(fmtD(e))}</small></h4><div class="scroll" data-minzoom=".8">${wk.length ? wk.map((l) => `<div class="act ${l.affectsShoot ? 'shoot' : ''}" data-open="look:${esc(l.id)}">
           <h5>${esc(l.activity)}</h5>
           <div class="k"><b>Target</b>${val(l.schedule, 'Schedule')}</div>
           <div class="k"><b>Owner</b>${val(l.owner, 'Assign')}</div>
-          <div class="k"><b>Depends on</b>${l.deps ? esc(l.deps) : '<span style="opacity:.6">—</span>'}</div>
-          <div class="k"><b>Approvals</b>${l.approvals ? esc(l.approvals) : '<span style="opacity:.6">—</span>'}</div>
+          ${l.deps ? `<div class="k"><b>Depends on</b>${esc(l.deps)}</div>` : ''}
+          ${l.approvals ? `<div class="k"><b>Approvals</b>${esc(l.approvals)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><span class="chip gray" style="font-size:15px;padding:0 9px">${esc(l.status || 'Planned')}</span>${basisTag(l.basis)}${srcTag(l.src)}</div>
           ${l.affectsShoot ? `<div class="flag">${ICON.cam.replace('<svg', '<svg width="14" height="14"')} Affects shooting</div>` : ''}</div>`).join('') : `<div class="empty" style="font-size:17px">No activities entered for this week.</div>`}</div></div>`;
     }).join('')}</div>
@@ -627,6 +629,7 @@ function stepBars(eps, keys) {
       <div class="sbar">${['done', 'progress', 'issue', 'pending', ''].map((v) => (cnt[v] ? `<i style="width:${(cnt[v] / tot) * 100}%;background:${STEP_COLORS[v]}" title="${esc(STEP_VALS[v])}: ${cnt[v]}"></i>` : '')).join('')}</div></div>`;
   }).join('');
 }
+const epCount = (arr) => arr.reduce((n, e) => n + Math.max(1, String(e.episode || '').split(',').filter((x) => x.trim()).length), 0);
 function execCounts() {
   const r = R(), A = asOf();
   const P = r.calendar.filter((e) => e.layer === 'P' && /shoot/i.test(e.type) && passBasis(e));
@@ -652,10 +655,10 @@ function s6() {
       <div class="panel P"><div class="ptitle"><span class="tag">B</span>Production preparation</div><div class="scroll"><div class="prepl">${p.prep.map((x) => `<div><span>${esc(x.area)}<small>${x.note ? esc(x.note) : '<span class="ph">No note</span>'}</small></span>${healthChip(x.status)}</div>`).join('')}</div></div>${pencil('prodprep')}</div>
       <div class="panel P"><div class="ptitle"><span class="tag">C</span>Production execution</div>
         <div class="exec4">
-          <button data-open="exec:completed"><div class="v" style="color:var(--green)">${ex.completed.length}</div><div class="l">Completed (${esc(MON3[+R_month().slice(5) - 1])})</div></button>
-          <button data-open="exec:ongoing"><div class="v" style="color:var(--blue)">${ex.ongoing.length}</div><div class="l">Ongoing</div></button>
-          <button data-open="exec:upcoming"><div class="v" style="color:var(--yellow-s)">${ex.upcoming.length}</div><div class="l">Upcoming</div></button>
-          <button data-open="exec:resched"><div class="v" style="color:var(--orange)">${ex.resched.length}</div><div class="l">Rescheduled</div></button>
+          <button data-open="exec:completed"><div class="v" style="color:var(--green)">${epCount(ex.completed)}</div><div class="l">Completed (${esc(MON3[+R_month().slice(5) - 1])})</div></button>
+          <button data-open="exec:ongoing"><div class="v" style="color:var(--blue)">${epCount(ex.ongoing)}</div><div class="l">Ongoing</div></button>
+          <button data-open="exec:upcoming"><div class="v" style="color:var(--yellow-s)">${epCount(ex.upcoming)}</div><div class="l">Upcoming</div></button>
+          <button data-open="exec:resched"><div class="v" style="color:var(--orange)">${epCount(ex.resched)}</div><div class="l">Rescheduled</div></button>
         </div>${pencil('calendar')}</div>
       <div class="panel P"><div class="ptitle"><span class="tag">D</span>Post-production</div><div class="scroll">${stepBars(eps, ['edit', 'review', 'revise', 'final', 'delivered'])}</div>${pencil('episodes')}</div>
     </div>
@@ -890,7 +893,7 @@ function derivedOutlook() {
 function s11() {
   const o = R().outlook, nm = nextMonth(), dv = derivedOutlook();
   const groupList = (items0, cats, color) => cats.map((cat) => {
-    const items = items0.concat(color === 'var(--yellow)' ? dv.C : dv.P);
+    const items = items0.length ? items0 : (color === 'var(--yellow)' ? dv.C : dv.P);
     const its = items.filter((x) => x.cat === cat);
     return `<div class="prio-group"><h5 style="color:${color}"><i></i>${esc(cat)}</h5>${its.length ? its.map((x) => `<div class="it">${esc(x.text)}${x.date ? `<small>${esc(fmtD(x.date, true))}</small>` : ''}${x.owner ? `<small>· ${esc(x.owner)}</small>` : ''} ${basisTag(x.basis)} ${srcTag(x.src)}${x.auto ? ` <span class="src" style="border-style:solid" title="Derived automatically from the ${esc(x.auto)}">From ${esc(x.auto)}</span>` : ''}</div>`).join('') : `<div class="it" style="border-left-style:dashed">${ph('Add ' + cat.toLowerCase())}</div>`}</div>`;
   }).join('');
@@ -951,7 +954,7 @@ function renderSlide(i, animate) {
     $$('.panel.C,.fwcol.C', el).forEach((p) => { if (UI.ws === 'Production') p.style.opacity = '.35'; });
     $$('.panel.P,.fwcol.P', el).forEach((p) => { if (UI.ws === 'Construction') p.style.opacity = '.35'; });
   }
-  if (el.classList.contains('on')) fitTitle(el);
+  if (el.classList.contains('on')) { fitTitle(el); fitBoxes(el); }
   if (!animate) $$('.rise', el).forEach((r) => (r.style.animation = 'none'));
   if (i === 8) requestAnimationFrame(() => requestAnimationFrame(() => drawLinks('9')));
 }
@@ -961,6 +964,16 @@ function fitTitle(el) {
   tt.style.fontSize = '';
   let fs = 76;
   while (tt.offsetHeight > 100 && fs > 48) { fs -= 4; tt.style.fontSize = fs + 'px'; }
+}
+// Shrink the contents of a scrolling panel (to 80%, or its data-minzoom) until it fits; past that the panel scrolls.
+function fitBoxes(el) {
+  $$('.scroll', el).forEach((b) => {
+    const kids = Array.from(b.children);
+    kids.forEach((k) => (k.style.zoom = ''));
+    let z = 1;
+    const min = +(b.dataset.minzoom || 0.8);
+    while (b.scrollHeight > b.clientHeight + 2 && z > min) { z = +(z - 0.04).toFixed(2); kids.forEach((k) => (k.style.zoom = z)); }
+  });
 }
 function renderAll() {
   SLIDES.forEach((_, i) => { if (i === UI.slide) renderSlide(i, false); else { const el = document.getElementById(SLIDES[i].id); if (el) el.dataset.stale = '1'; } });
@@ -978,6 +991,7 @@ function go(i, opts = {}) {
   void cur.offsetWidth;
   cur.classList.add('on');
   fitTitle(cur);
+  fitBoxes(cur);
   if (i < prev) cur.classList.add('back');
   try { history.replaceState(null, '', '#slide-' + (i + 1)); } catch (e) { /* sandboxed */ }
   renderChrome();
@@ -1165,6 +1179,7 @@ function drawerBody(tab) {
         ${single('info.period', 'Reporting period (e.g. November 1 – 30, 2026)', 'text')}
         ${single('info.presentationDate', 'Presentation date', 'date')}
         ${single('info.preparedBy', 'Prepared by', 'text')}
+        ${single('info.note', 'Data sources (shown on slide 2)', 'text', 'wall')}
       </div><p class="hint">To report on a different month, use <b>History &amp; files → Start a new reporting month</b>. Earlier months stay in the history.</p></div>`;
   }
   if (tab === 'overview') {
