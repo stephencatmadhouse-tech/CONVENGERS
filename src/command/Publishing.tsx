@@ -22,7 +22,8 @@ import { useStore } from '../firebase/useStore.ts';
 import { newId } from '../firebase/collectionStore.ts';
 import { uploadFile } from '../firebase/files.ts';
 import { firestoreData } from '../firebase/firestoreData.ts';
-import { buildPortalSnapshot, canTransition, nextTransitions, portalRecordFor, transitionPublication, PUBLISH_LABEL, PortalSnapshot } from '../domain/portal.ts';
+import { buildPortalSnapshot, canTransition, nextTransitions, portalRecordFor, transitionPublication, PUBLISH_LABEL, PortalSnapshot, VISIBILITY_HEX, visibilityOf } from '../domain/portal.ts';
+import { isConstructionItem } from '../domain/categories.ts';
 import { fmtDate } from '../domain/dates.ts';
 import { Banner, Card, Empty, Field, Kpi, Modal, Pill, ConfirmDialog } from './ui.tsx';
 import { ReportStatusStamp } from './Reports.tsx';
@@ -176,6 +177,17 @@ const LiveOverview: React.FC<{ pubs: Publication[]; portalCount: number; portalI
           corrective actions, procurement, budget and production details are never included. Staff prepare drafts and submit them for review; Project
           Managers approve, publish and archive.
         </div>
+        <ul className="cv-sub" style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+          <li>
+            <b>Internal Only</b> — drafts, items for review and archived items. Never shown to clients.
+          </li>
+          <li>
+            <b>Stakeholder Approved</b> — approved by a project manager and ready to publish. Not on the portal until it is published.
+          </li>
+          <li>
+            <b>Published</b> — the client-safe copy is on the portal. Unpublishing removes it.
+          </li>
+        </ul>
         <div className="cv-row" style={{ marginTop: 10 }}>
           <a className="cv-btn primary sm" href="#/portal/overview">
             Preview the client portal
@@ -262,6 +274,7 @@ const PubTable: React.FC<{ items: Publication[]; onEdit: (p: Publication) => voi
                 <th className="sticky">Item</th>
                 <th>Type</th>
                 <th>Status</th>
+                <th>Client visibility</th>
                 <th>Last change</th>
                 <th>Workflow</th>
               </tr>
@@ -279,6 +292,9 @@ const PubTable: React.FC<{ items: Publication[]; onEdit: (p: Publication) => voi
                   <td className="nowrap">{KIND_LABEL[p.kind]}</td>
                   <td>
                     <Pill label={PUBLISH_LABEL[p.status]} color={STATUS_HEX_PUB[p.status]} />
+                  </td>
+                  <td>
+                    <Pill label={visibilityOf(p.status)} color={VISIBILITY_HEX[visibilityOf(p.status)]} />
                   </td>
                   <td className="cv-dim nowrap">
                     {fmtDate(p.updatedAt.slice(0, 10))} · {p.updatedBy}
@@ -458,6 +474,8 @@ const ReportsTab: React.FC = () => {
 const PublicationEditor: React.FC<{ pub: Publication; onClose: () => void }> = ({ pub, onClose }) => {
   const { user, actions, canEdit, isAdmin } = useCommand();
   const journeyStages = [...useClientConfig().journey.stages].sort((a, b) => a.order - b.order);
+  const { register } = useCommand();
+  const activityNames = useMemo(() => [...new Set(register.filter(isConstructionItem).map((r) => r.name))].sort(), [register]);
   const [f, setF] = useState<Publication>(pub);
   const [confirmDel, setConfirmDel] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -547,6 +565,24 @@ const PublicationEditor: React.FC<{ pub: Publication; onClose: () => void }> = (
               <Field label="Date">
                 <input type="date" className="cv-input" value={f.payload.date || ''} onChange={(e) => setPayload('date', e.target.value)} />
               </Field>
+              {f.kind === 'update' && (
+                <Field label="Category" hint="Groups the update on the client portal.">
+                  <select className="cv-select" value={f.payload.category || 'Construction update'} onChange={(e) => setPayload('category', e.target.value)}>
+                    {['Construction update', 'Important reminder', 'Project announcement', 'Production update', 'Educational content'].map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              <Field label="Image link (optional)" className="full" hint="A published photo or public image link shown with the update.">
+                <input className="cv-input" value={f.payload.image || ''} onChange={(e) => setPayload('image', e.target.value || undefined)} />
+              </Field>
+              <Field label="Attachment title (optional)">
+                <input className="cv-input" value={f.payload.attachment?.title || ''} onChange={(e) => setPayload('attachment', e.target.value || f.payload.attachment?.url ? { ...(f.payload.attachment || {}), title: e.target.value } : undefined)} />
+              </Field>
+              <Field label="Attachment link (optional)" hint="Only link files that are approved for clients.">
+                <input className="cv-input" value={f.payload.attachment?.url || ''} onChange={(e) => setPayload('attachment', e.target.value || f.payload.attachment?.title ? { ...(f.payload.attachment || {}), url: e.target.value } : undefined)} />
+              </Field>
               {f.kind === 'consideration' && (
                 <>
                   <Field label="Category" hint="Client action required and schedule adjustments get their own sections on the client portal.">
@@ -598,6 +634,15 @@ const PublicationEditor: React.FC<{ pub: Publication; onClose: () => void }> = (
                   ))}
                 </select>
               </Field>
+              <Field label="Project activity (optional)" hint="Lets clients filter the gallery by activity.">
+                <select className="cv-select" value={f.payload.activity || ''} onChange={(e) => setPayload('activity', e.target.value || undefined)}>
+                  <option value="">Not linked</option>
+                  {activityNames.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                  {f.payload.activity && !activityNames.includes(f.payload.activity) && <option>{f.payload.activity}</option>}
+                </select>
+              </Field>
               {f.payload.url && (
                 <div className="full">
                   <SecureImg src={f.payload.url} alt="" style={{ maxWidth: '100%', maxHeight: 260, borderRadius: 10, border: '1px solid var(--cv-line)' }} />
@@ -610,11 +655,22 @@ const PublicationEditor: React.FC<{ pub: Publication; onClose: () => void }> = (
               <Field label="Description" className="full">
                 <textarea className="cv-textarea" value={f.payload.description || ''} onChange={(e) => setPayload('description', e.target.value)} />
               </Field>
-              <Field label="Category">
-                <input className="cv-input" value={f.payload.category || ''} onChange={(e) => setPayload('category', e.target.value)} />
+              <Field label="Category" hint="Documents are grouped by category on the client portal.">
+                <input className="cv-input" list="pub-doc-cats" value={f.payload.category || ''} onChange={(e) => setPayload('category', e.target.value)} />
+                <datalist id="pub-doc-cats">
+                  {['Progress reports', 'Approved project documents', 'Construction documentation', 'Turnover documents', 'Other approved attachments'].map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
               </Field>
               <Field label="Date">
                 <input type="date" className="cv-input" value={f.payload.date || ''} onChange={(e) => setPayload('date', e.target.value)} />
+              </Field>
+              <Field label="Who can download" hint="Never share internal financial, contractual or management documents.">
+                <select className="cv-select" value={f.payload.audience || 'owners'} onChange={(e) => setPayload('audience', e.target.value === 'stakeholders' ? 'stakeholders' : undefined)}>
+                  <option value="owners">Project Owner &amp; Executives</option>
+                  <option value="stakeholders">All signed-in clients &amp; stakeholders</option>
+                </select>
               </Field>
               <div className="full cv-dim">File: {f.payload.fileName || f.payload.url || 'Not yet provided'}</div>
             </>

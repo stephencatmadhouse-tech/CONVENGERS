@@ -191,7 +191,8 @@ test('production alignment: the public copy leaves out availability answers and 
   assert.ok(pe.cast.every((c) => c.availability === 'Pending' && !('response' in c)), 'no availability answers');
   assert.equal(pe.directorConfirmed, false);
   assert.ok(pe.team.every((t) => !t.confirmed));
-  assert.equal(pe.team.find((t) => t.role === 'coordinator')!.name, 'Coordinator A', 'names stay');
+  assert.equal(pe.team.find((t) => t.role === 'coordinator')!.name, undefined, 'internal crew assignments are not published');
+  assert.ok(!JSON.stringify(pub).includes('Coordinator A'));
   assert.ok(!pub.alerts.some((a) => a.type === 'castPending' || a.type === 'teamIncomplete'));
   assert.ok(!JSON.stringify(pub).includes('Unavailable'));
 });

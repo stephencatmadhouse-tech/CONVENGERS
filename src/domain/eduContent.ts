@@ -15,7 +15,7 @@
  * Construction dates are references: a recommended window is never turned into a shoot date.
  */
 
-import type { EduCheckKey, EduClarification, EduData, EduTopicStatus, EpisodeProduction } from '../types/index.ts';
+import type { EduCheckKey, EduClarification, EduData, EduLibrary, EduLibraryStatus, EduTopicStatus, EduVisibility, EpisodeProduction } from '../types/index.ts';
 import type { PortalProduction, PPEpisode, PPMilestone } from './productionAlignment.ts';
 import { EDU_SEED, type EduSeed } from './eduSeed.ts';
 import { addDays, diffDays, fmtDate, fmtRange, isValidIso } from './dates.ts';
@@ -108,6 +108,24 @@ export interface EduEpisode {
   attachments: { fileId: string; title: string }[];
   history: PPEpisode['history'];
   episodeStatus: string;
+  /** Client library visibility (manager-controlled). */
+  visibility: EduVisibility;
+  /** Educational library entry; `status` is Published only when the visibility is Published. */
+  library: EduLibrary & { status: EduLibraryStatus; statusAuto: boolean };
+}
+
+export const EDU_VISIBILITY: Record<EduVisibility, { label: string; note: string }> = {
+  internal: { label: 'Internal Only', note: 'Not shown to stakeholders' },
+  stakeholder: { label: 'Stakeholder Approved', note: 'Listed in the client library; the video link stays hidden until published' },
+  published: { label: 'Published', note: 'Listed in the client library with its video or learning material' },
+};
+
+/** Library status: Published only when released (visibility Published); otherwise the team's status or production progress. */
+export function libraryStatus(visibility: EduVisibility, stored: EduLibraryStatus | undefined, prod: EduProdStatus, filmingStarted: boolean): { status: EduLibraryStatus; auto: boolean } {
+  if (visibility === 'published') return { status: 'Published', auto: false };
+  if (stored === 'Upcoming' || stored === 'In Progress') return { status: stored, auto: false };
+  const inProgress = filmingStarted || prod === 'Completed' || prod === 'In Post-Production';
+  return { status: inProgress ? 'In Progress' : 'Upcoming', auto: true };
 }
 
 const pct = (xs: EduCheck[]) => (xs.length ? Math.round((xs.filter((x) => x.done).length / xs.length) * 100) : 0);
@@ -270,6 +288,22 @@ export function buildEdu(p: PortalProduction, records: EpisodeProduction[]): Edu
         attachments: data.attachments || [],
         history: e.history,
         episodeStatus: e.episodeStatus,
+        visibility: rec?.eduVisibility || 'internal',
+        library: (() => {
+          const vis = rec?.eduVisibility || 'internal';
+          const started = filmed || (!!e.confirmed && e.confirmed.start <= today);
+          const ls = libraryStatus(vis, data.library?.status, status, started);
+          const lib = data.library || {};
+          return {
+            ...(lib.category?.trim() ? { category: lib.category.trim() } : {}),
+            ...(lib.summary?.trim() ? { summary: lib.summary.trim() } : {}),
+            ...(validUrl(lib.thumbnail || '') ? { thumbnail: lib.thumbnail!.trim() } : {}),
+            ...(validUrl(lib.video || '') ? { video: lib.video!.trim() } : {}),
+            ...(isValidIso(lib.publishedOn) ? { publishedOn: lib.publishedOn } : {}),
+            status: ls.status,
+            statusAuto: ls.auto,
+          };
+        })(),
       };
     })
     .sort((a, b) => a.number - b.number);

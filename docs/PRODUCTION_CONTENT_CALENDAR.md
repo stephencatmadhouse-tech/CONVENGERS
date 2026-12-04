@@ -101,8 +101,13 @@ They then see their schedule and can answer. The security rules only let them re
 * **Overview cards** (click to filter):
   * Upcoming Shoots;
   * Upcoming Episodes;
-  * Pending Coordination;
+  * Pending Coordination (stakeholders see **Expected Publications** instead);
   * Time-Sensitive Content.
+* **Stakeholder copy.** Clients and the public see a simplified calendar:
+  * statuses are only *Scheduled*, *In Production*, *For Review*, *Completed*, *Published* (and *Cancelled*);
+  * coordinators, production notes, coordination requirements, talent availability, team assignments and editor names are removed before publishing;
+  * a release is *Published* only after the episode's library entry is set to **Published**; until then it reads "expected publication";
+  * construction activities are never shown as calendar events; the alerts panel is replaced by *Latest production updates* (last 30 days).
 * **Navigation.** Large month and year selectors, plus Previous, Next and Today. You can plan at least 12 months ahead, and as far as the last scheduled item.
 * **Month view** (the default on desktop): category colours, a character count on each item, and "+X more". Phones show a simplified month with dots; tap a day to see its activities.
 * **Week view:** Monday to Sunday with times and call times. Overlapping schedules are highlighted.

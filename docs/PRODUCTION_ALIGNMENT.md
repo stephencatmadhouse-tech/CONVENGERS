@@ -105,7 +105,7 @@ Nothing is invented. A missing value is shown as **"Awaiting Information"**. Cha
 | Directors, project managers, administrators | Everything: confirm dates, review construction changes |
 | Production team and other staff | Plan and propose |
 | Internal viewers | Read only |
-| **Everyone on the client portal**, signed in or not | The published copy. Episodes, schedules, characters, crew names, progress and alerts are shown. **Actor availability answers and crew confirmations are left out.** The internal app keeps them, and each actor still sees their own answers. |
+| **Everyone on the client portal**, signed in or not | The published copy. Episodes, schedules, characters, crew roles, progress and alerts are shown. **Crew names, crew confirmations, actor availability answers, production notes and the "awaiting team assignment / character availability" checks are left out.** The internal app keeps them, and each actor still sees their own answers. |
 
 **Publishing is automatic.**
 * While a director, manager or administrator has the internal app open, the client copy (`portal/PRODUCTION-ALIGNMENT`, kind `production`) is created if it is missing and kept in step with the records.

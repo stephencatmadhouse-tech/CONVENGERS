@@ -31,14 +31,19 @@ import {
   Lock,
   ChevronDown,
   Sparkles,
+  Layers,
+  Images,
+  Search,
 } from 'lucide-react';
 import './client.css';
 import type { PortalSnapshot, PortalRecord, PortalReport, ClientStatus, PortalActivity } from '../domain/portal.ts';
 import { NOT_PROVIDED } from '../domain/portal.ts';
-import { diffDays, fmtDate, fmtRange } from '../domain/dates.ts';
+import { addDays, diffDays, fmtDate, fmtRange, monthLabel, todayIso } from '../domain/dates.ts';
+import { clientEvents, productionCategoryOf } from '../domain/productionCalendar.ts';
 import { Empty, Bar } from './portalUi.tsx';
 import { StageArt, StatusBadge } from './Journey.tsx';
 import { currentStageIndex } from '../domain/journey.ts';
+import { SecureImg } from '../drive/SecureMedia.tsx';
 
 export interface ClientCtx {
   snap?: PortalSnapshot;
@@ -56,6 +61,7 @@ export interface ClientCtx {
   param?: string;
   full: boolean;
   onLogin: () => void;
+  audience?: string;
 }
 
 const PENDING = 'Pending update';
@@ -119,7 +125,7 @@ const MiniList: React.FC<{ items: PortalActivity[] | { name: string; finish?: st
   );
 
 // ======================= A. PROJECT OVERVIEW =======================
-export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, considerations, go, events }) => {
+export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, considerations, photos, go, events }) => {
   if (!snap) return <NoSnapshot />;
   const st = scheduleStatus(snap.status);
   const forecast = forecastOf(snap);
@@ -133,7 +139,13 @@ export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, co
   const next = (acts.length ? acts.filter((a) => a.status === 'Upcoming' && a.start && a.start >= snap.asOf).sort((a, b) => (a.start || '').localeCompare(b.start || '')) : snap.upcoming).slice(0, 4);
   const stages = snap.journey?.stages || [];
   const cur = stages.length ? stages[currentStageIndex(stages)] : undefined;
-  const latestNews = [...considerations.filter((c) => /client action|announcement/i.test(c.content?.category || '')), ...updates][0];
+  const news = [...considerations, ...updates].sort((a, b) => (b.content?.date || b.publishedAt.slice(0, 10)).localeCompare(a.content?.date || a.publishedAt.slice(0, 10))).slice(0, 3);
+  const msDone = snap.milestones.filter((m) => m.status === 'Completed');
+  const msNext = snap.milestones.filter((m) => m.status !== 'Completed').sort((a, b) => (a.target || '9999').localeCompare(b.target || '9999')).slice(0, 3);
+  const lastDone = [...msDone].sort((a, b) => (b.actual || b.target || '').localeCompare(a.actual || a.target || ''))[0];
+  // current phase: the journey stage under way, or the phase with work in progress
+  const phaseNow = cur?.name || snap.phases.filter((p) => p.actual > 0 && p.actual < 100).sort((a, b) => b.actual - a.actual)[0]?.label;
+  const recentPhotos = photos.slice(0, 4);
 
   return (
     <div className="cx">
@@ -171,6 +183,12 @@ export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, co
               <CalendarClock size={13} aria-hidden /> Current estimated completion
             </dt>
             <dd>{forecast ? fmtDate(forecast) : PENDING}</dd>
+          </div>
+          <div>
+            <dt>
+              <Hammer size={13} aria-hidden /> Current phase
+            </dt>
+            <dd>{phaseNow || PENDING}</dd>
           </div>
           <div>
             <dt>
@@ -261,14 +279,21 @@ export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, co
         )}
         <div className="cx-card">
           <h2 className="cx-h2">
-            <Megaphone size={16} aria-hidden /> Latest update
+            <Megaphone size={16} aria-hidden /> Latest announcements
           </h2>
-          {latestNews ? (
-            <>
-              <b className="cx-news-t">{latestNews.title}</b>
-              <div className="cx-muted">{fmtDate(latestNews.content?.date || latestNews.publishedAt.slice(0, 10))}</div>
-              <p className="cx-news-p">{String(latestNews.content?.text || '').slice(0, 220)}</p>
-            </>
+          {news.length ? (
+            <ul className="cx-news">
+              {news.map((n) => (
+                <li key={n.id}>
+                  <b className="cx-news-t">{n.title}</b>
+                  <span className="cx-muted">
+                    {fmtDate(n.content?.date || n.publishedAt.slice(0, 10))}
+                    {n.content?.category ? ` · ${n.content.category}` : ''}
+                  </span>
+                  <p className="cx-news-p">{String(n.content?.text || '').slice(0, 160)}{String(n.content?.text || '').length > 160 ? '…' : ''}</p>
+                </li>
+              ))}
+            </ul>
           ) : (
             <div className="cx-muted">No announcements have been published yet.</div>
           )}
@@ -277,15 +302,81 @@ export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, co
           </button>
         </div>
       </section>
+
+      <section className="cx-two">
+        <div className="cx-card">
+          <h2 className="cx-h2">
+            <Flag size={16} aria-hidden /> Milestones
+          </h2>
+          <div className="cx-ms-sum">
+            <b>{msDone.length}</b> of {snap.milestones.length} completed
+            {lastDone ? <span className="cx-muted"> · latest: {lastDone.label}{lastDone.actual ? ` (${fmtDate(lastDone.actual)})` : ''}</span> : null}
+          </div>
+          {msNext.length ? (
+            <ul className="cx-ms">
+              {msNext.map((m) => (
+                <li key={m.label}>
+                  <div>
+                    <b>{m.label}</b>
+                    <span>{m.targetText}</span>
+                  </div>
+                  <StatusBadge status={toClient(m.status)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="cx-muted">{snap.milestones.length ? 'Every published milestone is complete.' : 'No milestones have been published yet.'}</div>
+          )}
+          <button type="button" className="cx-link" onClick={() => go('timeline')}>
+            Full timeline <ArrowRight size={14} aria-hidden />
+          </button>
+        </div>
+        <div className="cx-card">
+          <h2 className="cx-h2">
+            <Images size={16} aria-hidden /> Recent progress photos
+          </h2>
+          {recentPhotos.length ? (
+            <div className="cx-thumbs cx-thumbs-4">
+              {recentPhotos.map((p) => (
+                <button key={p.id} type="button" onClick={() => go('gallery')} title={`${p.title} · ${fmtDate(p.content?.date)}`}>
+                  <SecureImg src={p.content.url} alt={p.title} loading="lazy" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="cx-muted">No progress photographs have been published yet.</div>
+          )}
+          <button type="button" className="cx-link" onClick={() => go('gallery')}>
+            Open the progress gallery <ArrowRight size={14} aria-hidden />
+          </button>
+        </div>
+      </section>
     </div>
   );
 };
 
 // ======================= B. CONSTRUCTION PROGRESS =======================
-export const ClientProgress: React.FC<ClientCtx> = ({ snap }) => {
+const STATUS_TABS: { id: ClientStatus | 'all'; label: string }[] = [
+  { id: 'In Progress', label: 'Ongoing' },
+  { id: 'Completed', label: 'Completed' },
+  { id: 'Upcoming', label: 'Not started' },
+];
+
+export const ClientProgress: React.FC<ClientCtx> = ({ snap, updates }) => {
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState<ClientStatus | 'all'>('In Progress');
   if (!snap) return <NoSnapshot />;
   const cats = snap.categories;
+  const acts = snap.activities || [];
+  const count = (st: ClientStatus) => acts.filter((a) => a.status === st).length;
+  const behind = count('Schedule Update Required');
+  const inTab = (a: PortalActivity) => (tab === 'In Progress' ? a.status === 'In Progress' || a.status === 'Schedule Update Required' : tab === 'Upcoming' ? a.status === 'Upcoming' || a.status === 'On Hold' : a.status === tab);
+  const listed = acts
+    .filter(inTab)
+    .sort((a, b) =>
+      tab === 'Completed' ? (b.actualFinish || b.finish || '').localeCompare(a.actualFinish || a.finish || '') : (a.start || '9999').localeCompare(b.start || '9999')
+    );
+  const latest = updates.slice(0, 3);
   return (
     <div className="cx">
       <header className="cx-pagehead">
@@ -295,9 +386,45 @@ export const ClientProgress: React.FC<ClientCtx> = ({ snap }) => {
           be on {fmtDate(snap.asOf)}.
         </p>
       </header>
-      {!cats?.length ? (
-        // Older publications: progress by phase
-        <div className="cx-card">
+
+      <section className="cx-sumrow" aria-label="Progress summary">
+        <div className="cx-card cx-sum">
+          <span className="cx-label">Overall progress</span>
+          <b className="cx-sum-v">{snap.actualPct.toFixed(1)}%</b>
+          <span className="cx-muted">planned {snap.plannedPct.toFixed(1)}%</span>
+        </div>
+        {acts.length > 0 && (
+          <>
+            <div className="cx-card cx-sum">
+              <span className="cx-label">Completed</span>
+              <b className="cx-sum-v">{count('Completed')}</b>
+              <span className="cx-muted">of {acts.length} activities</span>
+            </div>
+            <div className="cx-card cx-sum">
+              <span className="cx-label">Ongoing</span>
+              <b className="cx-sum-v">{count('In Progress') + behind}</b>
+              <span className="cx-muted">{behind ? `${behind} behind schedule` : 'on the approved plan'}</span>
+            </div>
+            <div className="cx-card cx-sum">
+              <span className="cx-label">Not started</span>
+              <b className="cx-sum-v">{count('Upcoming')}</b>
+              <span className="cx-muted">{count('On Hold') ? `${count('On Hold')} on hold` : 'scheduled later'}</span>
+            </div>
+          </>
+        )}
+      </section>
+
+      <div className="cx-legend" aria-label="Status legend">
+        {(['Upcoming', 'In Progress', 'Completed', 'On Hold', 'Schedule Update Required'] as ClientStatus[]).map((st) => (
+          <StatusBadge key={st} status={st} />
+        ))}
+      </div>
+
+      {snap.phases.length > 0 && (
+        <section className="cx-card">
+          <h2 className="cx-h2">
+            <Layers size={16} aria-hidden /> Construction phases
+          </h2>
           {snap.phases.map((p) => (
             <div key={p.key} className="cx-phase">
               <span>{p.label}</span>
@@ -305,8 +432,15 @@ export const ClientProgress: React.FC<ClientCtx> = ({ snap }) => {
               <b>{p.actual.toFixed(0)}%</b>
             </div>
           ))}
-        </div>
+        </section>
+      )}
+
+      {!cats?.length ? (
+        // Older publications: progress by phase (shown above)
+        null
       ) : (
+        <>
+        <h2 className="cx-h2 cx-sec">Progress by category</h2>
         <div className="cx-cats">
           {cats.map((c) => {
             const acts = (snap.activities || []).filter((a) => a.category === c.name);
@@ -352,22 +486,172 @@ export const ClientProgress: React.FC<ClientCtx> = ({ snap }) => {
             );
           })}
         </div>
+        </>
       )}
+
+      {acts.length > 0 && (
+        <section className="cx-card">
+          <div className="cx-tabs" role="tablist" aria-label="Activities by status">
+            {STATUS_TABS.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {listed.length ? (
+            <ul className="cx-acts">
+              {listed.slice(0, 40).map((a, i) => (
+                <li key={a.name + i}>
+                  <div>
+                    <b>{a.name}</b>
+                    <span>
+                      {a.category} · {a.phase} ·{' '}
+                      {a.status === 'Completed' ? `completed ${fmtDate(a.actualFinish || a.finish)}` : fmtRange(a.start, a.finish)}
+                    </span>
+                  </div>
+                  <StatusBadge status={a.status} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="cx-muted">{tab === 'Completed' ? 'No activities have been completed yet.' : tab === 'Upcoming' ? 'Every activity has started.' : 'No construction activities are in progress right now.'}</div>
+          )}
+          {listed.length > 40 && <div className="cx-muted">Showing the first 40 of {listed.length}. See Progress by category for the full list.</div>}
+        </section>
+      )}
+
+      <section className="cx-card">
+        <h2 className="cx-h2">
+          <Megaphone size={16} aria-hidden /> Latest construction updates
+        </h2>
+        {latest.length ? (
+          latest.map((u) => (
+            <article key={u.id} className="cx-note">
+              <div className="cx-note-h">
+                <b>{u.title}</b>
+                <span>{fmtDate(u.content?.date || u.publishedAt.slice(0, 10))}</span>
+              </div>
+              <p>{u.content?.text}</p>
+            </article>
+          ))
+        ) : (
+          <div className="cx-muted">No construction updates have been published yet.</div>
+        )}
+      </section>
     </div>
   );
 };
 
 // ======================= C. PROJECT TIMELINE =======================
-export const ClientTimeline: React.FC<ClientCtx> = ({ snap, updates, photos }) => {
+type TLEntry = { date: string; kind: 'milestone' | 'activity' | 'event' | 'update'; title: string; note: string; status?: ClientStatus };
+const TL_KIND: Record<TLEntry['kind'], string> = { milestone: 'Milestone', activity: 'Activity', event: 'Project event', update: 'Update' };
+
+/** Month-by-month entries — published records only (milestones, activity starts / completions, project events, updates). */
+export function timelineEntries(snap: PortalSnapshot, events: PortalRecord[], updates: PortalRecord[]): TLEntry[] {
+  const out: TLEntry[] = [];
+  snap.milestones.forEach((m) => {
+    const d = m.actual || m.target;
+    if (d) out.push({ date: d, kind: 'milestone', title: m.label, note: m.actual ? 'Completed' : m.targetText, status: toClient(m.status) });
+  });
+  (snap.activities || []).forEach((a) => {
+    if (a.status === 'Completed' && (a.actualFinish || a.finish)) out.push({ date: (a.actualFinish || a.finish)!, kind: 'activity', title: a.name, note: `Completed · ${a.category}`, status: 'Completed' });
+    else if (a.start) out.push({ date: a.start, kind: 'activity', title: a.name, note: `${a.status === 'Upcoming' ? 'Planned start' : 'Started'} · ${a.category}`, status: a.status });
+  });
+  projectEvents(events).forEach((e) => out.push({ date: e.start, kind: 'event', title: e.title, note: [e.status, e.location].filter(Boolean).join(' · ') }));
+  updates.forEach((u) => u.content?.date && out.push({ date: u.content.date, kind: 'update', title: u.title, note: String(u.content.text || '').slice(0, 120) }));
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+}
+
+/** Published project events that are not production activities: inspections, site visits, deliveries, turnover, construction milestones. */
+export function projectEvents(events: PortalRecord[]) {
+  return clientEvents(events).filter((e) => !productionCategoryOf({ category: e.category, type: 'Other' }) && e.status !== 'Cancelled');
+}
+
+export const ClientTimeline: React.FC<ClientCtx> = ({ snap, updates, photos, events = [] }) => {
   const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<'stages' | 'months'>('stages');
+  const [kind, setKind] = useState<TLEntry['kind'] | ''>('');
   const stages = useMemo(() => [...(snap?.journey?.stages || [])].sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999')), [snap]);
+  const entries = useMemo(() => (snap ? timelineEntries(snap, events, updates) : []), [snap, events, updates]);
+  const projEvents = useMemo(() => projectEvents(events), [events]);
   if (!snap) return <NoSnapshot />;
+  const today = todayIso();
+  const months = new Map<string, TLEntry[]>();
+  entries.filter((e) => !kind || e.kind === kind).forEach((e) => months.set(e.date.slice(0, 7), [...(months.get(e.date.slice(0, 7)) || []), e]));
+  const nextEvents = projEvents.filter((e) => e.end >= todayIso()).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 5);
   return (
     <div className="cx">
       <header className="cx-pagehead">
         <h1 className="cx-title">Project Timeline</h1>
-        <p className="cx-muted">The major stages of your home's construction, in order. Select a stage to see its activities and approved updates.</p>
+        <p className="cx-muted">The major stages of your home's construction in order, or every milestone, activity and project event month by month.</p>
+        <div className="cx-tabs" role="tablist" aria-label="Timeline view">
+          <button type="button" role="tab" aria-selected={view === 'stages'} className={view === 'stages' ? 'on' : ''} onClick={() => setView('stages')}>
+            Chronological
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'months'} className={view === 'months' ? 'on' : ''} onClick={() => setView('months')}>
+            By month
+          </button>
+        </div>
       </header>
+      {view === 'months' ? (
+        <>
+          <div className="cx-chips" role="group" aria-label="Show">
+            {(['', 'milestone', 'activity', 'event', 'update'] as const).map((k) => (
+              <button key={k || 'all'} type="button" aria-pressed={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
+                {k ? `${TL_KIND[k]}s` : 'Everything'}
+              </button>
+            ))}
+          </div>
+          {months.size ? (
+            [...months.entries()].map(([m, list]) => (
+              <section key={m} className={`cx-card cx-month ${m === today.slice(0, 7) ? 'now' : ''}`}>
+                <h2 className="cx-h2">
+                  {monthLabel(m)}
+                  {m === today.slice(0, 7) && <span className="cx-now">This month</span>}
+                </h2>
+                <ul className="cx-acts">
+                  {list.map((e, i) => (
+                    <li key={e.kind + e.title + i}>
+                      <div>
+                        <b>{e.title}</b>
+                        <span>
+                          {fmtDate(e.date)} · {TL_KIND[e.kind]}
+                          {e.note ? ` · ${e.note}` : ''}
+                        </span>
+                      </div>
+                      {e.status && <StatusBadge status={e.status} />}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          ) : (
+            <Empty>Nothing has been published for this view yet.</Empty>
+          )}
+        </>
+      ) : (
+      <>
+      {nextEvents.length > 0 && (
+        <section className="cx-card">
+          <h2 className="cx-h2">
+            <CalendarDays size={16} aria-hidden /> Upcoming project events
+          </h2>
+          <ul className="cx-ms">
+            {nextEvents.map((e) => (
+              <li key={e.id}>
+                <div>
+                  <b>{e.title}</b>
+                  <span>
+                    {fmtRange(e.start, e.end)}
+                    {e.location ? ` · ${e.location}` : ''}
+                  </span>
+                </div>
+                <span className="cx-muted">{e.status}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {stages.length ? (
         <ol className="cx-tl">
           {stages.map((s) => {
@@ -412,7 +696,7 @@ export const ClientTimeline: React.FC<ClientCtx> = ({ snap, updates, photos }) =
                     {stPhotos.length > 0 && (
                       <div className="cx-thumbs">
                         {stPhotos.slice(0, 4).map((p) => (
-                          <img key={p.id} src={p.content.url} alt={p.title} loading="lazy" />
+                          <SecureImg key={p.id} src={p.content.url} alt={p.title} loading="lazy" />
                         ))}
                       </div>
                     )}
@@ -449,6 +733,8 @@ export const ClientTimeline: React.FC<ClientCtx> = ({ snap, updates, photos }) =
           Confirmed = committed date · Tentative = awaiting confirmation · Target = planned target, not yet a commitment.
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 };
@@ -461,26 +747,102 @@ function toClient(s: string): ClientStatus {
 }
 
 // ======================= F. UPDATES & ANNOUNCEMENTS =======================
-export const ClientUpdates: React.FC<ClientCtx> = ({ snap, updates, considerations, reports, go }) => {
-  const action = considerations.filter((c) => /client action/i.test(c.content?.category || ''));
-  const scheduleNotes = considerations.filter((c) => /schedule/i.test(c.content?.category || ''));
-  const announcements = considerations.filter((c) => !action.includes(c) && !scheduleNotes.includes(c));
-  const weekly = reports.find((r) => r.content?.type === 'weekly');
-  const Note: React.FC<{ r: PortalRecord }> = ({ r }) => (
-    <article className="cx-note">
-      <div className="cx-note-h">
-        <b>{r.title}</b>
-        <span>{fmtDate(r.content?.date || r.publishedAt.slice(0, 10))}</span>
-      </div>
-      <p>{r.content?.text}</p>
-      {r.content?.impact && <div className="cx-impact">Schedule impact: {r.content.impact}</div>}
-    </article>
+export const FEED_CATEGORIES = ['Project announcements', 'Construction updates', 'Schedule changes', 'Important reminders', 'Educational content', 'Production updates'] as const;
+export type FeedCategory = (typeof FEED_CATEGORIES)[number];
+export interface FeedItem {
+  id: string;
+  date: string;
+  category: FeedCategory;
+  title: string;
+  text: string;
+  impact?: string;
+  image?: string;
+  attachment?: { title: string; url: string };
+  link?: { label: string; tab: string };
+}
+
+const UPDATE_CAT: Record<string, FeedCategory> = {
+  'Construction update': 'Construction updates',
+  'Important reminder': 'Important reminders',
+  'Production update': 'Production updates',
+  'Educational content': 'Educational content',
+  'Project announcement': 'Project announcements',
+};
+
+/** One feed from every published source — newest first. Nothing is written here that was not published. */
+export function updatesFeed(ctx: Pick<ClientCtx, 'snap' | 'updates' | 'considerations' | 'events' | 'portalItems'>, today = todayIso()): FeedItem[] {
+  const out: FeedItem[] = [];
+  const media = (c: any) => ({
+    ...(typeof c?.image === 'string' && c.image ? { image: c.image } : {}),
+    ...(c?.attachment?.url ? { attachment: { title: c.attachment.title || 'Attachment', url: c.attachment.url } } : {}),
+  });
+  ctx.updates.forEach((u) =>
+    out.push({ id: u.id, date: u.content?.date || u.publishedAt.slice(0, 10), category: UPDATE_CAT[u.content?.category] || 'Construction updates', title: u.title, text: u.content?.text || '', ...media(u.content) })
   );
+  ctx.considerations.forEach((c) => {
+    const cat = String(c.content?.category || '');
+    out.push({
+      id: c.id,
+      date: c.content?.date || c.publishedAt.slice(0, 10),
+      category: /schedule/i.test(cat) ? 'Schedule changes' : /client action|reminder/i.test(cat) ? 'Important reminders' : 'Project announcements',
+      title: c.title,
+      text: c.content?.text || '',
+      ...(c.content?.impact ? { impact: c.content.impact } : {}),
+      ...media(c.content),
+    });
+  });
+  (ctx.snap?.scheduleUpdates || []).forEach((u, i) =>
+    out.push({ id: `sch-${i}`, date: u.at || ctx.snap!.asOf, category: 'Schedule changes', title: u.label, text: `Moved from ${u.from} to ${u.to}.`, link: { label: 'Project timeline', tab: 'timeline' } })
+  );
+  // production: announcements and schedule changes of published production events
+  const since = addDays(today, -60);
+  (ctx.events || [])
+    .filter((r) => r.kind === 'event' && productionCategoryOf({ category: r.content?.category, type: 'Other' }))
+    .forEach((r) => {
+      const c = r.content;
+      if (c.category === 'announcement')
+        out.push({ id: `ann-${r.id}`, date: c.start, category: 'Production updates', title: c.title, text: c.description || '', link: { label: 'Production & Content Calendar', tab: 'calendar' } });
+      else if (c.update && c.update.kind !== 'Added' && c.update.at.slice(0, 10) >= since)
+        out.push({
+          id: `upd-${r.id}`,
+          date: c.update.at.slice(0, 10),
+          category: 'Production updates',
+          title: `${c.title} — ${c.update.kind.toLowerCase()}`,
+          text: c.update.kind === 'Cancelled' ? 'This production activity has been cancelled.' : `Now scheduled for ${fmtRange(c.start, c.end)}.`,
+          link: { label: 'Production & Content Calendar', tab: 'calendar' },
+        });
+    });
+  // educational content released (library entries marked Published)
+  const prod = (ctx.portalItems || []).filter((r) => r.kind === 'production').sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
+  ((prod?.content?.edu || []) as { id: string; code: string; title: string; visibility?: string; library?: { status?: string; publishedOn?: string; summary?: string; category?: string } }[])
+    .filter((e) => e.visibility === 'published' && e.library?.publishedOn)
+    .forEach((e) =>
+      out.push({
+        id: `edu-${e.id}`,
+        date: e.library!.publishedOn!,
+        category: 'Educational content',
+        title: `Now available: ${e.title}`,
+        text: [e.library?.category, e.library?.summary].filter(Boolean).join(' — '),
+        link: { label: 'Educational Content', tab: 'edu' },
+      })
+    );
+  return out.filter((x) => x.date <= addDays(today, 60)).sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+}
+
+export const ClientUpdates: React.FC<ClientCtx> = (ctx) => {
+  const { considerations, reports, go } = ctx;
+  const [cat, setCat] = useState<FeedCategory | ''>('');
+  const [n, setN] = useState(12);
+  const action = considerations.filter((c) => /client action/i.test(c.content?.category || ''));
+  const feed = useMemo(() => updatesFeed(ctx), [ctx.snap, ctx.updates, ctx.considerations, ctx.events, ctx.portalItems]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = feed.filter((f) => !cat || f.category === cat);
+  const weekly = reports.find((r) => r.content?.type === 'weekly');
+  const count = (c: FeedCategory) => feed.filter((f) => f.category === c).length;
   return (
     <div className="cx">
       <header className="cx-pagehead">
         <h1 className="cx-title">Updates &amp; Announcements</h1>
-        <p className="cx-muted">News about your home from the project team, newest first.</p>
+        <p className="cx-muted">News about your home from the project and production teams, newest first.</p>
       </header>
 
       {action.length > 0 && (
@@ -489,16 +851,65 @@ export const ClientUpdates: React.FC<ClientCtx> = ({ snap, updates, consideratio
             <ClipboardCheck size={16} aria-hidden /> Client action required
           </h2>
           {action.map((r) => (
-            <Note key={r.id} r={r} />
+            <article key={r.id} className="cx-note">
+              <div className="cx-note-h">
+                <b>{r.title}</b>
+                <span>{fmtDate(r.content?.date || r.publishedAt.slice(0, 10))}</span>
+              </div>
+              <p>{r.content?.text}</p>
+            </article>
           ))}
         </section>
       )}
 
+      <div className="cx-chips" role="group" aria-label="Category">
+        <button type="button" aria-pressed={!cat} className={!cat ? 'on' : ''} onClick={() => setCat('')}>
+          All ({feed.length})
+        </button>
+        {FEED_CATEGORIES.filter((c) => count(c)).map((c) => (
+          <button key={c} type="button" aria-pressed={cat === c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
+            {c} ({count(c)})
+          </button>
+        ))}
+      </div>
+
       <section className="cx-card">
         <h2 className="cx-h2">
-          <Sparkles size={16} aria-hidden /> Latest updates
+          <Sparkles size={16} aria-hidden /> {cat || 'Latest updates'}
         </h2>
-        {updates.length ? updates.slice(0, 8).map((r) => <Note key={r.id} r={r} />) : <div className="cx-muted">No updates have been published yet.</div>}
+        {shown.length ? (
+          <>
+            {shown.slice(0, n).map((f) => (
+              <article key={f.id} className="cx-note">
+                <span className="cx-upd-cat">{f.category}</span>
+                <div className="cx-note-h">
+                  <b>{f.title}</b>
+                  <span>{fmtDate(f.date)}</span>
+                </div>
+                {f.text && <p>{f.text}</p>}
+                {f.impact && <div className="cx-impact">Schedule impact: {f.impact}</div>}
+                {f.image && <SecureImg className="cx-note-img" src={f.image} alt="" loading="lazy" />}
+                {f.attachment && (
+                  <a className="cx-att" href={f.attachment.url} target="_blank" rel="noopener noreferrer">
+                    <Download size={14} aria-hidden /> {f.attachment.title}
+                  </a>
+                )}
+                {f.link && (
+                  <button type="button" className="cx-link" onClick={() => go(f.link!.tab)}>
+                    {f.link.label} <ArrowRight size={14} aria-hidden />
+                  </button>
+                )}
+              </article>
+            ))}
+            {shown.length > n && (
+              <button type="button" className="cx-btn" onClick={() => setN(n + 12)}>
+                Show more ({shown.length - n})
+              </button>
+            )}
+          </>
+        ) : (
+          <div className="cx-muted">{cat ? `No ${cat.toLowerCase()} have been published.` : 'No updates have been published yet.'}</div>
+        )}
       </section>
 
       <section className="cx-card">
@@ -518,49 +929,19 @@ export const ClientUpdates: React.FC<ClientCtx> = ({ snap, updates, consideratio
           <div className="cx-muted">No weekly report has been published yet.</div>
         )}
       </section>
-
-      <section className="cx-card">
-        <h2 className="cx-h2">
-          <Megaphone size={16} aria-hidden /> Important announcements
-        </h2>
-        {announcements.length ? announcements.map((r) => <Note key={r.id} r={r} />) : <div className="cx-muted">No announcements have been published.</div>}
-      </section>
-
-      <section className="cx-card">
-        <h2 className="cx-h2">
-          <CalendarRange size={16} aria-hidden /> Schedule adjustments
-        </h2>
-        {scheduleNotes.map((r) => (
-          <Note key={r.id} r={r} />
-        ))}
-        {snap?.scheduleUpdates.length ? (
-          <ul className="cx-ms">
-            {snap.scheduleUpdates.map((u) => (
-              <li key={u.label}>
-                <div>
-                  <b>{u.label}</b>
-                  <span>
-                    Moved from {u.from} to {u.to}
-                    {u.at ? ` · updated ${fmtDate(u.at)}` : ''}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          !scheduleNotes.length && <div className="cx-muted">No changes to the approved schedule have been published.</div>
-        )}
-      </section>
     </div>
   );
 };
 
 // ======================= G. DOCUMENTS & REPORTS =======================
-export const ClientDocuments: React.FC<ClientCtx> = ({ reports, documents, go, full, onLogin }) => {
+export const ClientDocuments: React.FC<ClientCtx> = ({ reports, documents, go, full, onLogin, audience }) => {
+  const [q, setQ] = useState('');
   const weekly = reports.filter((r) => r.content?.type === 'weekly');
   const monthly = reports.filter((r) => r.content?.type === 'monthly');
   const byCat = new Map<string, PortalRecord[]>();
-  documents.forEach((d) => {
+  documents
+    .filter((d) => !q.trim() || [d.title, d.content?.description, d.content?.category].filter(Boolean).join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+    .forEach((d) => {
     const k = d.content?.category || 'Approved Project Documents';
     byCat.set(k, [...(byCat.get(k) || []), d]);
   });
@@ -601,15 +982,26 @@ export const ClientDocuments: React.FC<ClientCtx> = ({ reports, documents, go, f
       </section>
       <section className="cx-card">
         <h2 className="cx-h2">Approved project documents</h2>
-        {!full ? (
+        {documents.length > 3 && (
+          <label className="cx-search" style={{ marginBottom: 12 }}>
+            <Search size={15} aria-hidden />
+            <input type="search" placeholder="Search documents" aria-label="Search documents" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        )}
+        {!full && !documents.length ? (
           <div className="cx-locked">
             <Lock size={18} aria-hidden />
             <div>
-              Approved project documents, references and turnover documents are available to the Project Owner and Executives.{' '}
-              <button type="button" className="pt-linkbtn" onClick={onLogin}>
-                Sign in
-              </button>{' '}
-              to view them.
+              Approved project documents, references and turnover documents are available to the Project Owner and Executives
+              {audience === 'external' ? ', and to you once the project team shares them with all stakeholders.' : '.'}{' '}
+              {audience !== 'external' && (
+                <>
+                  <button type="button" className="pt-linkbtn" onClick={onLogin}>
+                    Sign in
+                  </button>{' '}
+                  to view them.
+                </>
+              )}
             </div>
           </div>
         ) : byCat.size ? (
@@ -640,8 +1032,9 @@ export const ClientDocuments: React.FC<ClientCtx> = ({ reports, documents, go, f
             </div>
           ))
         ) : (
-          <div className="cx-muted">No documents have been published yet.</div>
+          <div className="cx-muted">{q ? 'No documents match your search.' : 'No documents have been published yet.'}</div>
         )}
+        {!full && documents.length > 0 && <div className="cx-muted" style={{ marginTop: 10 }}>Some documents are available only to the Project Owner and Executives.</div>}
       </section>
     </div>
   );

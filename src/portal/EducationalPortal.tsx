@@ -8,7 +8,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, CalendarDays, ExternalLink, HardHat, X } from 'lucide-react';
+import { BookOpen, CalendarDays, ExternalLink, HardHat, PlayCircle, Search, X } from 'lucide-react';
 import type { PortalRecord } from '../domain/portal.ts';
 import type { PortalProduction } from '../domain/productionAlignment.ts';
 import { EDU_FORMAT, EDU_LIGHT, eduAlerts, type EduEpisode } from '../domain/eduContent.ts';
@@ -60,6 +60,8 @@ export const EducationalPortal: React.FC<{ user: User; fullItems?: PortalRecord[
   return (
     <div className="edm">
       <Head note={`Published by the production team · updated ${new Date(rec.publishedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}`} />
+      <Library list={list} onOpen={setOpen} />
+      <h2 className="ed-part">Episode production progress</h2>
       {isTalent && (
         <section className="cc-card cc-mine">
           <div className="cc-sec-h">
@@ -169,6 +171,95 @@ export const EducationalPortal: React.FC<{ user: User; fullItems?: PortalRecord[
   );
 };
 
+const LIB_TONE: Record<string, string> = { Published: 'good', 'In Progress': 'info', Upcoming: 'neutral' };
+
+/** Educational content library: only entries approved for stakeholders (Stakeholder Approved or Published). */
+const Library: React.FC<{ list: EduEpisode[]; onOpen: (e: EduEpisode) => void }> = ({ list, onOpen }) => {
+  const entries = list.filter((e) => e.visibility === 'stakeholder' || e.visibility === 'published');
+  const [cat, setCat] = useState('');
+  const [st, setSt] = useState('');
+  const [q, setQ] = useState('');
+  const cats = [...new Set(entries.map((e) => e.library?.category || 'Other topics'))].sort();
+  const shown = entries
+    .filter((e) => (!cat || (e.library?.category || 'Other topics') === cat) && (!st || e.library?.status === st))
+    .filter((e) => !q.trim() || [e.title, e.topic, e.library?.summary, e.objective, e.library?.category].filter(Boolean).join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => (b.library?.publishedOn || '').localeCompare(a.library?.publishedOn || '') || a.number - b.number);
+  return (
+    <section className="cc-card ed-lib" aria-label="Educational content library">
+      <div className="cc-sec-h">
+        <h2>
+          <BookOpen size={18} aria-hidden /> Learning library
+        </h2>
+        <span className="cc-dim">
+          {entries.filter((e) => e.library?.status === 'Published').length} published · {entries.length} approved for viewing
+        </span>
+      </div>
+      {entries.length ? (
+        <>
+          <div className="ed-lib-tools">
+            <label className="ed-lib-q">
+              <Search size={15} aria-hidden />
+              <input type="search" placeholder="Search the library" aria-label="Search the library" value={q} onChange={(x) => setQ(x.target.value)} />
+            </label>
+            <select className="pa-sel" aria-label="Category" value={cat} onChange={(x) => setCat(x.target.value)}>
+              <option value="">All categories</option>
+              {cats.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select className="pa-sel" aria-label="Content status" value={st} onChange={(x) => setSt(x.target.value)}>
+              <option value="">All statuses</option>
+              <option>Published</option>
+              <option>In Progress</option>
+              <option>Upcoming</option>
+            </select>
+          </div>
+          {shown.length ? (
+            <ul className="ed-lib-grid">
+              {shown.map((e) => (
+                <li key={e.id} className="ed-lib-card">
+                  <button type="button" className="ed-lib-thumb" onClick={() => onOpen(e)} aria-label={`Details: ${e.title}`}>
+                    {e.library?.thumbnail ? <img src={e.library.thumbnail} alt="" loading="lazy" /> : <BookOpen size={30} aria-hidden />}
+                    <span className={`pc-st ${LIB_TONE[e.library?.status || 'Upcoming']}`}>{e.library?.status || 'Upcoming'}</span>
+                  </button>
+                  <div className="ed-lib-b">
+                    <span className="ed-lib-cat">{e.library?.category || 'Other topics'}</span>
+                    <b>{e.title}</b>
+                    <p>{e.library?.summary || e.objective || e.topic}</p>
+                    <span className="cc-dim">
+                      {e.code} ·{' '}
+                      {e.library?.status === 'Published' && e.library.publishedOn
+                        ? `Published ${fmtDate(e.library.publishedOn)}`
+                        : e.library?.publishedOn
+                          ? `Planned publication ${fmtDate(e.library.publishedOn)}`
+                          : e.release
+                            ? `Expected publication ${fmtDate(e.release)}`
+                            : 'Publication date to be announced'}
+                    </span>
+                    {e.library?.video && e.library.status === 'Published' ? (
+                      <a className="cc-btn sm primary" href={e.library.video} target="_blank" rel="noopener noreferrer">
+                        <PlayCircle size={15} aria-hidden /> Watch / open
+                      </a>
+                    ) : (
+                      <button type="button" className="cc-btn sm" onClick={() => onOpen(e)}>
+                        Details
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="pc-empty">No library entries match these filters.</p>
+          )}
+        </>
+      ) : (
+        <p className="pc-empty">No educational content has been approved for viewing yet. Approved lessons and videos will appear here.</p>
+      )}
+    </section>
+  );
+};
+
 const Head: React.FC<{ note?: string }> = ({ note }) => (
   <header className="ed-head">
     <div>
@@ -243,6 +334,23 @@ const EduDetail: React.FC<{ e: EduEpisode; onClose: () => void }> = ({ e, onClos
           </dd>
           <dt>Content approval</dt>
           <dd>{e.contentApproval}</dd>
+          {(e.visibility === 'stakeholder' || e.visibility === 'published') && (
+            <>
+              <dt>Library</dt>
+              <dd>
+                {e.library?.category || 'Other topics'} · {e.library?.status || 'Upcoming'}
+                {e.library?.publishedOn ? ` · ${e.library.status === 'Published' ? 'published' : 'planned'} ${fmtDate(e.library.publishedOn)}` : ''}
+                {e.library?.video && e.library.status === 'Published' && (
+                  <>
+                    {' · '}
+                    <a href={e.library.video} target="_blank" rel="noopener noreferrer">
+                      Watch / open <ExternalLink size={12} aria-hidden />
+                    </a>
+                  </>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
         <h4>Meeting notes ({EDU_MEETING})</h4>
         <ul className="ed-points">

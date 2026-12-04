@@ -169,3 +169,38 @@ test('content calendar: stakeholder copy has only published, stakeholder-visible
   const internal = calendarContent({ events: [ev({ id: 'P2', visibility: 'internal' })], characters: INITIAL_CHARACTERS, internal: true });
   assert.equal(internal.events[0].internal, true);
 });
+
+test('content calendar: stakeholder copy — plain statuses, no coordination details, nothing internal', async () => {
+  const { redactForPublic } = await import('./productionAlignment.ts');
+  const { stakeholderStatus } = await import('./contentCalendar.ts');
+  const e9 = INITIAL_EPISODES.find((e) => e.number === 9 && !e.episodeLabel)!;
+  const p = build({
+    records: [{ id: e9.id, team: { coordinator: { name: 'Coordinator Z', confirmed: true } }, productionNotes: 'Internal note XYZ' }],
+    events: [
+      ev({ id: 'EVA', status: 'Ongoing', date: TODAY, coordinator: 'Coord Q', productionNotes: 'Bring lights QQQ', coordination: 'Book crane\nConfirm cast', history: [{ at: '2026-11-29T00:00:00Z', by: 'Editor Name', action: 'Created' }] as any }),
+      ev({ id: 'EVB', status: 'Confirmed', date: '2026-12-12' }),
+      ev({ id: 'EVC', status: 'Completed', date: '2026-11-20' }),
+    ],
+  });
+  const pub = redactForPublic(p);
+  const text = JSON.stringify(pub);
+  ['Coord Q', 'Bring lights QQQ', 'Book crane', 'Editor Name', 'Coordinator Z', 'Internal note XYZ'].forEach((x) => assert.ok(!text.includes(x), `${x} is not published`));
+  const items = calendarItems(pub);
+  const allowed = ['Scheduled', 'In Production', 'For Review', 'Completed', 'Published', 'Cancelled'];
+  assert.ok(items.every((i) => allowed.includes(i.status)), `only stakeholder statuses: ${[...new Set(items.map((i) => i.status))].join(', ')}`);
+  assert.ok(items.every((i) => !i.pending && !i.coordination.length && !i.coordinator && !i.notes));
+  assert.equal(items.find((i) => i.ref === 'EVA')!.status, 'In Production');
+  assert.equal(items.find((i) => i.ref === 'EVB')!.status, 'Scheduled');
+  assert.equal(items.find((i) => i.ref === 'EVC')!.status, 'Completed');
+  // internal copy keeps the working statuses
+  assert.ok(calendarItems(p).some((i) => i.status === 'Confirmed'));
+  // "Published" only when the content was actually released — never from a date
+  assert.equal(stakeholderStatus({ source: 'release', status: 'Target', start: '2026-01-01', end: '2026-01-01', confirmed: false }, TODAY, false), 'Scheduled');
+  assert.equal(stakeholderStatus({ source: 'release', status: 'Target', start: '2026-01-01', end: '2026-01-01', confirmed: false }, TODAY, true), 'Published');
+  assert.equal(stakeholderStatus({ source: 'episode', status: 'Completed', start: '2026-01-01', end: '2026-01-01', confirmed: true }, TODAY, false), 'Completed');
+  assert.equal(stakeholderStatus({ source: 'episode', status: 'For Review', start: '2026-12-20', end: '2026-12-20', confirmed: true }, TODAY, false), 'For Review');
+  assert.equal(stakeholderStatus({ source: 'episode', status: 'Confirmed', start: TODAY, end: TODAY, confirmed: true }, TODAY, false), 'In Production');
+  assert.equal(stakeholderStatus({ source: 'event', status: 'Cancelled', start: TODAY, end: TODAY, confirmed: false }, TODAY, false), 'Cancelled');
+  // the overview offers expected publications instead of internal coordination
+  assert.equal(typeof overview(items, [], TODAY).releases, 'number');
+});

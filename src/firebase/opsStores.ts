@@ -44,6 +44,8 @@ export const clientConfigStore = new CollectionStore<ClientConfigDoc>('clientCon
 export const portalStore = new CollectionStore<PortalRecord>('portal', byDateDesc('publishedAt'));
 /** Public client-facing dashboard: published records of the public kinds only (readable without sign-in). */
 export const publicPortalStore = new CollectionStore<PortalRecord>('portal', byDateDesc('publishedAt'), [where('kind', 'in', PUBLIC_PORTAL_KINDS)]);
+/** Approved documents marked for every signed-in stakeholder (server rules: external portal roles). */
+export const stakeholderDocsStore = new CollectionStore<PortalRecord>('portal', byDateDesc('publishedAt'), [where('kind', '==', 'document'), where('content.audience', '==', 'stakeholders')]);
 /** Production Alignment published for signed-in stakeholders (server rules: internal and external portal roles, not the public). */
 export const productionPortalStore = new CollectionStore<PortalRecord>('portal', byDateDesc('publishedAt'), [where('kind', '==', 'production')]);
 /** Production details for existing episodes — one document per episode ID (server rules: internal read; staff plan; managers approve). */

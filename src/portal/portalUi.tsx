@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import type { PortalRecord } from '../domain/portal.ts';
 import { fmtDate } from '../domain/dates.ts';
+import { SecureImg } from '../drive/SecureMedia.tsx';
 
 export const ITEM_STATUS: Record<string, string> = {
   Completed: '#22A06B',
@@ -22,14 +23,27 @@ export const ITEM_STATUS: Record<string, string> = {
   Confirmed: '#22A06B',
   Tentative: '#F5A623',
   'At risk': '#E5484D',
+  Ongoing: '#7026C8',
+  'Not Started': '#6B6E80',
+  'On Hold': '#B7791F',
+  'Behind Schedule': '#D97706',
+};
+
+/** Plain-language client labels for stored statuses. */
+export const CLIENT_LABEL: Record<string, string> = {
+  'In Progress': 'Ongoing',
+  'In progress': 'Ongoing',
+  Upcoming: 'Not Started',
+  'Schedule Update Required': 'Behind Schedule',
 };
 
 
 export const Pill: React.FC<{ label: string }> = ({ label }) => {
-  const c = ITEM_STATUS[label] || '#777777';
+  const shown = CLIENT_LABEL[label] || label;
+  const c = ITEM_STATUS[shown] || ITEM_STATUS[label] || '#777777';
   return (
     <span className="pt-pill" style={{ color: c, borderColor: c }}>
-      {label}
+      {shown}
     </span>
   );
 };
@@ -51,7 +65,7 @@ export const PhotoGrid: React.FC<{ photos: PortalRecord[] }> = ({ photos }) => {
       <div className="pt-gallery">
         {photos.map((p) => (
           <button key={p.id} type="button" className="pt-photo" onClick={() => setOpen(p)}>
-            <img src={p.content.url} alt={p.title} loading="lazy" />
+            <SecureImg src={p.content.url} alt={p.title} loading="lazy" />
             <div>
               <b>{p.title}</b>
               <div className="pt-small" style={{ margin: 0 }}>
@@ -64,7 +78,7 @@ export const PhotoGrid: React.FC<{ photos: PortalRecord[] }> = ({ photos }) => {
       </div>
       {open && (
         <div className="pt-lightbox" onClick={() => setOpen(null)} role="dialog" aria-modal="true">
-          <img src={open.content.url} alt={open.title} />
+          <SecureImg src={open.content.url} alt={open.title} />
           <div>
             <b>{open.title}</b> · {fmtDate(open.content.date)}
           </div>

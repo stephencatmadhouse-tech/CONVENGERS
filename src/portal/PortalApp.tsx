@@ -22,9 +22,10 @@ import { Pill, Bar, Empty, PhotoGrid } from './portalUi.tsx';
 import { ClientOverview, ClientProgress, ClientTimeline, ClientUpdates, ClientDocuments, NoSnapshot } from './ClientViews.tsx';
 import { JourneyViewer } from './Journey.tsx';
 import { MobilePortal } from './MobilePortal.tsx';
+import { ProgressGallery } from './Gallery.tsx';
 import { useIsPhone } from '../pwa/pwa.ts';
 import { User } from '../types/index.ts';
-import { portalStore, publicPortalStore } from '../firebase/opsStores.ts';
+import { portalStore, publicPortalStore, stakeholderDocsStore } from '../firebase/opsStores.ts';
 import { useStore } from '../firebase/useStore.ts';
 import { authService } from '../firebase/authService.ts';
 import { ROLE_LABEL, audienceOf, canReadPortalDocuments, landingModule } from '../auth/roles.ts';
@@ -115,6 +116,8 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
   const internal = audience === 'internal';
   const full = canReadPortalDocuments(user);
   const portal = useStore(full ? portalStore : publicPortalStore);
+  // signed-in clients / stakeholders / talent: documents a manager marked for all stakeholders
+  const sharedDocs = useStore(stakeholderDocsStore, !full && audience === 'external');
   const [rawTab, param, go] = usePortalRoute();
   // weekly / monthly report pages are opened from Updates and Documents
   const reportView = (rawTab === 'weekly' || rawTab === 'monthly') && !!param ? rawTab : null;
@@ -122,7 +125,10 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
   const navTab = reportView === 'weekly' ? 'updates' : reportView === 'monthly' ? 'documents' : tab;
 
   const byKind = useMemo(() => {
-    const items = portal.items.filter((r) => (!r.localOnly || internal) && (full || PUBLIC_PORTAL_KINDS.includes(r.kind)));
+    const items = [
+      ...portal.items.filter((r) => (!r.localOnly || internal) && (full || PUBLIC_PORTAL_KINDS.includes(r.kind))),
+      ...(full ? [] : sharedDocs.items.filter((r) => r.kind === 'document' && r.content?.audience === 'stakeholders')),
+    ];
     const sort = (a: PortalRecord, b: PortalRecord) => b.publishedAt.localeCompare(a.publishedAt);
     return {
       // Newest status update in the current format (with the construction journey); an outdated draft published later never hides it
@@ -137,7 +143,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
       updates: items.filter((r) => r.kind === 'update').sort((a, b) => (b.content?.date || '').localeCompare(a.content?.date || '')),
       events: items.filter((r) => r.kind === 'event'),
     };
-  }, [portal.items, internal, full]);
+  }, [portal.items, sharedDocs.items, internal, full]);
 
   const snap = byKind.snapshot?.content as PortalSnapshot | undefined;
   // schedule changes (added / rescheduled / postponed / cancelled) in the last 14 days
@@ -161,7 +167,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
         reportView={reportView}
         ctx={ctx}
         renderReport={() => <ReportsView {...ctx} type={reportView || 'weekly'} />}
-        renderGallery={() => <Gallery {...ctx} />}
+        renderGallery={() => <ProgressGallery photos={byKind.photos} events={byKind.events} snap={snap} />}
         loading={!portal.loaded}
         unavailable={unavailable}
       />
@@ -257,7 +263,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
                 {tab === 'calendar' && <CalendarPage events={byKind.events} user={user} fullItems={portal.items} onLogin={onLogin} />}
                 {tab === 'production' && <ProductionAlignmentPage audience={audience} fullItems={portal.items} onLogin={onLogin} />}
                 {tab === 'edu' && <EducationalPortal user={user} fullItems={portal.items} onLogin={onLogin} go={go} />}
-                {tab === 'gallery' && <Gallery {...ctx} />}
+                {tab === 'gallery' && <ProgressGallery photos={byKind.photos} events={byKind.events} snap={snap} />}
                 {tab === 'updates' && <ClientUpdates {...ctx} />}
                 {tab === 'documents' && <ClientDocuments {...ctx} />}
               </>
@@ -429,42 +435,6 @@ const ReportsView: React.FC<Ctx & { type: 'weekly' | 'monthly' }> = ({ reports, 
           <h2 className="pt-h2">Photographs &amp; documentation</h2>
           {periodPhotos.length ? <PhotoGrid photos={periodPhotos} /> : <Empty>No approved photographs for this period.</Empty>}
         </div>
-      )}
-    </div>
-  );
-};
-
-const Gallery: React.FC<Ctx> = ({ photos }) => {
-  const [cat, setCat] = useState('');
-  const cats = Array.from(new Set(photos.map((p) => p.content?.category).filter(Boolean))) as string[];
-  const shown = photos.filter((p) => !cat || p.content?.category === cat);
-  const byMonth = new Map<string, PortalRecord[]>();
-  shown.forEach((p) => {
-    const k = String(p.content?.date || '').slice(0, 7) || 'Undated';
-    byMonth.set(k, [...(byMonth.get(k) || []), p]);
-  });
-  return (
-    <div className="pt-grid">
-      <div className="pt-row" style={{ justifyContent: 'space-between' }}>
-        <h1 className="pt-h1">Progress gallery</h1>
-        {cats.length > 0 && (
-          <select className="pt-select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
-            <option value="">All categories</option>
-            {cats.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        )}
-      </div>
-      {shown.length ? (
-        Array.from(byMonth.entries()).map(([k, ps]) => (
-          <div key={k} className="pt-card">
-            <h2 className="pt-h2">{k === 'Undated' ? k : monthLabel(k)}</h2>
-            <PhotoGrid photos={ps} />
-          </div>
-        ))
-      ) : (
-        <Empty>No approved progress photographs have been published yet.</Empty>
       )}
     </div>
   );

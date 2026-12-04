@@ -121,6 +121,8 @@ export const ContentCalendar: React.FC<{ data: PortalProduction; viewer: CCViewe
   const opps = useMemo(() => (viewer.mode === 'guest' ? [] : opportunities({ ...data, today })), [data, viewer.mode, today]);
   const ov = useMemo(() => overview(items, opps, today), [items, opps, today]);
   const team = viewer.mode === 'internal' && (viewer.canStaff || viewer.canManage);
+  /** Stakeholder copy: plain statuses, no coordination panels. */
+  const stakeholder = !!data.availabilityHidden && viewer.mode !== 'internal';
   const notes = useMemo(
     () => notices({ items, opps, reminderDays: data.calendar?.reminderDays || DEFAULT_REMINDER_DAYS, today, mine, team }),
     [items, opps, data.calendar?.reminderDays, today, mine, team]
@@ -208,11 +210,19 @@ export const ContentCalendar: React.FC<{ data: PortalProduction; viewer: CCViewe
       <section className="cc-cards" aria-label="Production overview">
         <OvCard on={f.card === 'shoots'} icon={<Clapperboard size={18} />} label="Upcoming Shoots" value={ov.shoots} sub={`${ov.shootsConfirmed} confirmed`} onClick={() => setCard('shoots')} />
         <OvCard on={f.card === 'episodes'} icon={<Film size={18} />} label="Upcoming Episodes" value={ov.episodes} sub="scheduled for production" onClick={() => setCard('episodes')} />
-        <OvCard on={f.card === 'pending'} icon={<UserCheck size={18} />} label="Pending Coordination" value={ov.pending} sub="need confirmation" tone={ov.pending ? 'warn' : ''} onClick={() => setCard('pending')} />
+        {stakeholder ? (
+          <OvCard on={f.card === 'releases'} icon={<CalendarCheck size={18} />} label="Expected Publications" value={ov.releases} sub="upcoming release dates" onClick={() => setCard('releases')} />
+        ) : (
+          <OvCard on={f.card === 'pending'} icon={<UserCheck size={18} />} label="Pending Coordination" value={ov.pending} sub="need confirmation" tone={ov.pending ? 'warn' : ''} onClick={() => setCard('pending')} />
+        )}
         <OvCard on={f.card === 'time'} icon={<HardHat size={18} />} label="Time-Sensitive Content" value={ov.timeSensitive} sub="construction coordination" tone={ov.timeSensitive ? 'accent' : ''} onClick={() => setCard('time')} />
       </section>
 
-      {viewer.mode !== 'guest' && <AlertsPanel opps={opps} items={items} onOpenItem={setOpen} onViewEpisode={actions.onViewEpisode} today={today} />}
+      {stakeholder ? (
+        <LatestUpdates items={items} today={today} onOpen={setOpen} />
+      ) : (
+        viewer.mode !== 'guest' && <AlertsPanel opps={opps} items={items} onOpenItem={setOpen} onViewEpisode={actions.onViewEpisode} today={today} />
+      )}
 
       <section id="cc-cal" className="cc-card cc-calcard" aria-label="Production calendar">
         <div className="cc-toolbar">
@@ -338,7 +348,7 @@ export const ContentCalendar: React.FC<{ data: PortalProduction; viewer: CCViewe
         </div>
         {f.card && (
           <p className="cc-filter-note">
-            Showing: <b>{{ shoots: 'upcoming shoots', episodes: 'upcoming episode shoots', pending: 'schedules needing confirmation or coordination', time: 'time-sensitive educational content' }[f.card]}</b> ·{' '}
+            Showing: <b>{{ shoots: 'upcoming shoots', episodes: 'upcoming episode shoots', pending: 'schedules needing confirmation or coordination', releases: 'expected publication dates', time: 'time-sensitive educational content' }[f.card]}</b> ·{' '}
             <button type="button" className="pc-link" onClick={() => setF({ ...f, card: '' })}>
               show everything
             </button>
@@ -439,6 +449,47 @@ const NoticePanel: React.FC<{ notes: CCNotice[]; onOpen: (n: CCNotice) => void }
         <button type="button" className="cc-btn sm ghost" onClick={() => setAll(!all)}>
           {all ? 'Show fewer' : `Show all ${notes.length}`}
         </button>
+      )}
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------------------
+/** Stakeholder copy: latest production updates (schedule changes, completed and published content) — no coordination details. */
+const LatestUpdates: React.FC<{ items: CCItem[]; today: string; onOpen: (i: CCItem) => void }> = ({ items, today, onOpen }) => {
+  const since = addDays(today, -30);
+  const rows = items
+    .flatMap((i) => {
+      const out: { i: CCItem; at: string; label: string }[] = [];
+      if (i.update && i.update.kind !== 'Added' && i.update.at.slice(0, 10) >= since) out.push({ i, at: i.update.at.slice(0, 10), label: i.update.kind === 'Updated' ? 'Schedule updated' : i.update.kind });
+      else if (i.update?.kind === 'Added' && i.update.at.slice(0, 10) >= since) out.push({ i, at: i.update.at.slice(0, 10), label: 'Newly scheduled' });
+      if ((i.status === 'Completed' || i.status === 'Published') && i.source !== 'release' && i.end >= since && i.end <= today) out.push({ i, at: i.end, label: i.status === 'Published' ? 'Published' : 'Filming completed' });
+      if (i.status === 'Published' && i.source === 'release' && i.end >= since && i.end <= today) out.push({ i, at: i.end, label: 'Published' });
+      return out;
+    })
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 6);
+  return (
+    <section className="cc-card" aria-label="Latest production updates">
+      <div className="cc-sec-h">
+        <h2>
+          <Bell size={18} aria-hidden /> Latest production updates
+        </h2>
+      </div>
+      {rows.length ? (
+        <ul className="cc-upd-list">
+          {rows.map(({ i, at, label }) => (
+            <li key={`${i.id}:${label}`}>
+              <span className={`pc-st ${i.tone}`}>{label}</span>
+              <button type="button" className="pc-link" onClick={() => onOpen(i)}>
+                {i.title}
+              </button>
+              <span className="cc-dim">{fmtDate(at)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="pc-empty">No production updates in the last 30 days.</p>
       )}
     </section>
   );
@@ -998,8 +1049,12 @@ const DetailPanel: React.FC<{ i: CCItem; items: CCItem[]; viewer: CCViewer; acti
           </dd>
           <dt>Director</dt>
           <dd>{i.director || 'Not assigned'}</dd>
-          <dt>Production coordinator</dt>
-          <dd>{i.coordinator || 'Not assigned'}</dd>
+          {viewer.mode === 'internal' || i.coordinator ? (
+            <>
+              <dt>Production coordinator</dt>
+              <dd>{i.coordinator || 'Not assigned'}</dd>
+            </>
+          ) : null}
           {i.constructionRef && i.constructionRef.length > 0 && (
             <>
               <dt>Construction reference</dt>

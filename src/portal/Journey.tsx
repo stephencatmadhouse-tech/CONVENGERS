@@ -14,18 +14,24 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock3, AlertTriangle, CircleDot, ChevronLeft, ChevronRight, Camera, Layers, X, Maximize2 } from 'lucide-react';
+import { CheckCircle2, Clock3, AlertTriangle, CircleDot, PauseCircle, ChevronLeft, ChevronRight, Camera, Layers, X, Maximize2 } from 'lucide-react';
 import { IsoHouse } from './IsoHouse.tsx';
 import type { PortalJourney, PortalJourneyStage, ClientStatus, PortalRecord } from '../domain/portal.ts';
 import { builtinArt, currentStageIndex, sheetTile } from '../domain/journey.ts';
 import { fmtDate } from '../domain/dates.ts';
+import { SecureImg } from '../drive/SecureMedia.tsx';
 import './journey.css';
 
+/**
+ * Client status indicators (plain language): Not Started · Ongoing · Completed · On Hold.
+ * Work behind the approved schedule is shown as "Behind Schedule" so clients are never misled.
+ */
 export const STATUS_TONE: Record<ClientStatus, { cls: string; label: string; Icon: typeof CheckCircle2 }> = {
   Completed: { cls: 'done', label: 'Completed', Icon: CheckCircle2 },
-  'In Progress': { cls: 'now', label: 'In Progress', Icon: CircleDot },
-  Upcoming: { cls: 'next', label: 'Upcoming', Icon: Clock3 },
-  'Schedule Update Required': { cls: 'late', label: 'Schedule Update Required', Icon: AlertTriangle },
+  'In Progress': { cls: 'now', label: 'Ongoing', Icon: CircleDot },
+  Upcoming: { cls: 'next', label: 'Not Started', Icon: Clock3 },
+  'On Hold': { cls: 'hold', label: 'On Hold', Icon: PauseCircle },
+  'Schedule Update Required': { cls: 'late', label: 'Behind Schedule', Icon: AlertTriangle },
 };
 
 function useImageAspect(url?: string, cols = 3, rows = 3): number | null {
@@ -100,11 +106,12 @@ export interface JourneyViewerProps {
 }
 
 /** Client-facing stage classes: COMPLETED · ONGOING · UPCOMING (a stage behind schedule is ongoing, with a note). */
-type CardTone = { cls: 'done' | 'now' | 'next'; label: 'Completed' | 'Ongoing' | 'Upcoming'; Icon: typeof CheckCircle2 };
+type CardTone = { cls: 'done' | 'now' | 'next' | 'hold'; label: 'Completed' | 'Ongoing' | 'Not Started' | 'On Hold'; Icon: typeof CheckCircle2 };
 export function cardStatus(status: ClientStatus): CardTone {
   if (status === 'Completed') return { cls: 'done', label: 'Completed', Icon: CheckCircle2 };
   if (status === 'In Progress' || status === 'Schedule Update Required') return { cls: 'now', label: 'Ongoing', Icon: CircleDot };
-  return { cls: 'next', label: 'Upcoming', Icon: Clock3 };
+  if (status === 'On Hold') return { cls: 'hold', label: 'On Hold', Icon: PauseCircle };
+  return { cls: 'next', label: 'Not Started', Icon: Clock3 };
 }
 
 const CardStatus: React.FC<{ status: ClientStatus }> = ({ status }) => {
@@ -300,7 +307,7 @@ const StageLightbox: React.FC<{ journey: PortalJourney; photos: PortalRecord[]; 
               {compare && (
                 <figure className="jr-figure actual">
                   {stagePhotos.length ? (
-                    <img src={stagePhotos[0].content.url} alt={stagePhotos[0].title} />
+                    <SecureImg src={stagePhotos[0].content.url} alt={stagePhotos[0].title} />
                   ) : (
                     <div className="jr-nophoto">
                       <Camera size={22} aria-hidden />
@@ -322,7 +329,7 @@ const StageLightbox: React.FC<{ journey: PortalJourney; photos: PortalRecord[]; 
               <CardStatus status={st.status} />
               {st.status === 'Schedule Update Required' && (
                 <span className="jr-chip late">
-                  <AlertTriangle size={12} aria-hidden /> Schedule update required
+                  <AlertTriangle size={12} aria-hidden /> Behind schedule — the team is updating the plan
                 </span>
               )}
             </div>
@@ -370,7 +377,7 @@ const StageLightbox: React.FC<{ journey: PortalJourney; photos: PortalRecord[]; 
             {stagePhotos.length > 1 && (
               <div className="jr-photos">
                 {stagePhotos.slice(0, 4).map((p) => (
-                  <img key={p.id} src={p.content.url} alt={p.title} loading="lazy" />
+                  <SecureImg key={p.id} src={p.content.url} alt={p.title} loading="lazy" />
                 ))}
               </div>
             )}

@@ -810,8 +810,42 @@ export interface EpisodeProduction {
     script?: { by: string; at: string };
     content?: { status: 'Approved' | 'Revisions Requested'; by: string; at: string; note?: string };
   };
+  /**
+   * Client visibility of the episode's educational library entry — directors and managers only.
+   *   internal (default): never shown to stakeholders
+   *   stakeholder: approved for stakeholders — listed in the portal library (title, category, description, status)
+   *   published: released — also shows the video / learning material link
+   */
+  eduVisibility?: EduVisibility;
   updatedAt?: string;
   updatedBy?: string;
+}
+
+export type EduVisibility = 'internal' | 'stakeholder' | 'published';
+export type EduLibraryStatus = 'Upcoming' | 'In Progress' | 'Published';
+export const EDU_LIBRARY_CATEGORIES = [
+  'Building Construction Fundamentals',
+  'Materials and Specifications',
+  'Construction Quality',
+  'Interior Fit-Out',
+  'Building Maintenance',
+  'Homeowner Tips',
+  'Construction Best Practices',
+] as const;
+
+/** Educational library entry for the client portal (set by the content / production team). */
+export interface EduLibrary {
+  category?: string;
+  /** Short description for clients (falls back to the educational objective). */
+  summary?: string;
+  /** Thumbnail / featured image link. */
+  thumbnail?: string;
+  /** Video or learning material link. */
+  video?: string;
+  /** Publication date (YYYY-MM-DD). */
+  publishedOn?: string;
+  /** Content status set by the team; when not set it follows production progress (never "Published"). */
+  status?: EduLibraryStatus;
 }
 
 export type EduTopicStatus = 'Confirmed' | 'Proposed' | 'For Clarification' | 'For Confirmation' | 'Pending';
@@ -841,4 +875,5 @@ export interface EduData {
   notes?: string;
   attachments?: { fileId: string; title: string }[];
   checklist?: Partial<Record<EduCheckKey, boolean>>;
+  library?: EduLibrary;
 }

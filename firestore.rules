@@ -296,7 +296,9 @@ service cloud.firestore {
     // Only Project Managers / Administrators publish (write).
     match /portal/{id} {
       allow read: if resource.data.kind in ['snapshot', 'report', 'photo', 'consideration', 'update', 'event', 'production']
-        || isInternal() || isPortalDocumentReader();
+        || isInternal() || isPortalDocumentReader()
+        // documents a manager marked for every signed-in stakeholder (clients, stakeholders, talent)
+        || (resource.data.kind == 'document' && resource.data.content.audience == 'stakeholders' && isExternal());
       allow write: if isManager();
     }
 
@@ -308,7 +310,7 @@ service cloud.firestore {
         return isValidId(id) && incoming().id == id;
       }
       function managerOnlyKeys() {
-        return ['approval', 'directorConfirmed', 'alignedTo', 'reviewedAt', 'reviewedBy', 'eduApproval'];
+        return ['approval', 'directorConfirmed', 'alignedTo', 'reviewedAt', 'reviewedBy', 'eduApproval', 'eduVisibility'];
       }
       allow read: if isInternal();
       // the CONFIG document (reminder settings) is managed by directors / managers only

@@ -37,6 +37,7 @@ import {
 import './mobile.css';
 import { User } from '../types/index.ts';
 import { LOGO_SVG } from '../constants/assets.ts';
+import { SecureImg } from '../drive/SecureMedia.tsx';
 import { audienceOf, ROLE_LABEL, landingModule } from '../auth/roles.ts';
 import { authService } from '../firebase/authService.ts';
 import type { PortalRecord, PortalSnapshot } from '../domain/portal.ts';
@@ -442,7 +443,7 @@ const MobileHomeBody: React.FC<{
           <div className="mb-thumbs">
             {photos.slice(0, 3).map((p) => (
               <button key={p.id} type="button" onClick={() => go('gallery')} aria-label={p.title}>
-                <img src={p.content.url} alt={p.title} loading="lazy" />
+                <SecureImg src={p.content.url} alt={p.title} loading="lazy" />
               </button>
             ))}
           </div>

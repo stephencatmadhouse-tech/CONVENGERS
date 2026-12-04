@@ -998,27 +998,61 @@ export function redactForPublic(p: PortalProduction): PortalProduction {
     const { response: _r, ...rest } = c;
     return { ...rest, availability: 'Pending' as const };
   };
+  // internal coordination never leaves the app: crew assignments, production notes, coordination requirements
+  const INTERNAL_AWAITING = ['Character availability', 'Team assignment'];
   return {
     ...p,
     availabilityHidden: true,
-    episodes: p.episodes.map((e) => ({
-      ...e,
-      cast: e.cast.map(castOut),
-      directorConfirmed: false,
-      team: e.team.map((t) => ({ ...t, confirmed: false })),
-      checklist: e.checklist.map((c) => (c.id === 'cast' ? { ...c, done: false, na: true } : c)),
-      readiness: { ...e.readiness, awaiting: e.readiness.awaiting.filter((a) => a !== 'Character availability') },
-    })),
+    episodes: p.episodes.map((e) => {
+      const { productionNotes: _n, ...rest } = e as PPEpisode & { productionNotes?: string };
+      return {
+        ...rest,
+        cast: e.cast.map(castOut),
+        directorConfirmed: false,
+        team: e.team.map(({ name: _name, ...t }) => ({ ...t, confirmed: false })),
+        checklist: e.checklist.map((c) => (c.id === 'cast' ? { ...c, done: false, na: true } : c)),
+        readiness: { ...e.readiness, awaiting: e.readiness.awaiting.filter((a) => !INTERNAL_AWAITING.includes(a)) },
+        history: e.history.map(({ by: _b, ...h }) => h),
+      };
+    }),
     alerts: p.alerts.filter((a) => a.type !== 'castPending' && a.type !== 'teamIncomplete'),
-    ...(p.calendar ? { calendar: { ...p.calendar, responses: [] } } : {}),
+    ...(p.calendar
+      ? {
+          calendar: {
+            ...p.calendar,
+            responses: [],
+            events: p.calendar.events.map(({ coordinator: _c, productionNotes: _pn, coordination: _co, ...ev }) => ({ ...ev, history: ev.history.map(({ by: _b, ...h }) => h) })),
+          },
+        }
+      : {}),
     ...(p.edu
       ? {
-          edu: p.edu.map((e) => ({
-            ...e,
-            cast: e.cast.map(castOut),
-            checklist: e.checklist.filter((c) => c.key !== 'cast' && c.key !== 'director'),
-            readiness: { ...e.readiness, missing: e.readiness.missing.filter((m) => m !== 'Characters confirmed' && m !== 'Director confirmed') },
-          })),
+          edu: p.edu.map((e) => {
+            const { coordinator: _c, techPerson: _t, ...rest } = e;
+            // library: nothing for internal entries; the video link only once published
+            const { video, thumbnail, summary, category, publishedOn, status, statusAuto } = e.library;
+            const library =
+              e.visibility === 'internal'
+                ? { status, statusAuto }
+                : {
+                    status,
+                    statusAuto,
+                    ...(category ? { category } : {}),
+                    ...(summary ? { summary } : {}),
+                    ...(thumbnail ? { thumbnail } : {}),
+                    ...(publishedOn ? { publishedOn } : {}),
+                    ...(video && e.visibility === 'published' ? { video } : {}),
+                  };
+            return {
+              ...rest,
+              library,
+              clarifications: [],
+              history: e.history.map(({ by: _b, ...h }) => h),
+              cast: e.cast.map(castOut),
+              checklist: e.checklist.filter((c) => c.key !== 'cast' && c.key !== 'director'),
+              readiness: { ...e.readiness, missing: e.readiness.missing.filter((m) => m !== 'Characters confirmed' && m !== 'Director confirmed') },
+            };
+          }),
         }
       : {}),
   };

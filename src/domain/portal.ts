@@ -94,7 +94,8 @@ export interface PortalSnapshot {
   journey?: PortalJourney;
 }
 
-export type ClientStatus = 'Upcoming' | 'In Progress' | 'Completed' | 'Schedule Update Required';
+/** Stored client statuses (displayed as Not Started · Ongoing · Completed · On Hold · Behind Schedule). */
+export type ClientStatus = 'Upcoming' | 'In Progress' | 'Completed' | 'Schedule Update Required' | 'On Hold';
 
 export interface PortalCategory {
   name: string;
@@ -151,6 +152,7 @@ export interface PortalJourney {
 export function clientStatus(s: string): ClientStatus {
   if (s === 'Completed') return 'Completed';
   if (s === 'Delayed') return 'Schedule Update Required';
+  if (s === 'On Hold') return 'On Hold';
   if (s === 'Ongoing' || s === 'In Progress') return 'In Progress';
   return 'Upcoming';
 }
@@ -193,7 +195,7 @@ const CLIENT_STATUS: Record<string, string> = {
   Ongoing: 'In Progress',
   Delayed: 'Schedule Update Required',
   Upcoming: 'Upcoming',
-  'On Hold': 'Upcoming',
+  'On Hold': 'On Hold',
 };
 
 function item(r: RegisterActivity): PortalItem {
@@ -441,6 +443,18 @@ export const PUBLISH_LABEL: Record<PublishStatus, string> = {
   published: 'Published',
   archived: 'Archived',
 };
+
+/**
+ * Client visibility of a publication (shown next to its workflow status):
+ *   Internal Only — draft, for review or archived: never on the client portal
+ *   Stakeholder Approved — approved by a project manager, ready to publish (not yet on the portal)
+ *   Published — the client-safe copy is on the portal
+ */
+export type ClientVisibility = 'Internal Only' | 'Stakeholder Approved' | 'Published';
+export function visibilityOf(status: PublishStatus): ClientVisibility {
+  return status === 'published' ? 'Published' : status === 'approved' ? 'Stakeholder Approved' : 'Internal Only';
+}
+export const VISIBILITY_HEX: Record<ClientVisibility, string> = { 'Internal Only': '#6B6E80', 'Stakeholder Approved': '#7026C8', Published: '#1F9D68' };
 
 export interface Transition {
   to: PublishStatus;

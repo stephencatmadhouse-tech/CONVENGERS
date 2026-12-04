@@ -126,6 +126,23 @@ Alerts appear on the Overview and in the internal **notification center**. Direc
   * accomplishments.
 * **Excel:** a workbook with sheets for Summary, Episodes, Time-Sensitive, Upcoming Shoots, Clarifications, Characters and Alerts. It opens directly in Excel and needs no extra library.
 
+## Client learning library
+
+Each episode's editor has a **Client library** section:
+
+* library category: Building Construction Fundamentals, Materials and Specifications, Construction Quality, Interior Fit-Out, Building Maintenance, Homeowner Tips, Construction Best Practices;
+* short description for clients, thumbnail link, video link, publication date;
+* content status: follows production automatically (*Upcoming* until filming starts, then *In Progress*), or set by hand;
+* **client visibility** (directors, managers and administrators only; the rules enforce it):
+
+| Visibility | Portal |
+|---|---|
+| Internal Only (default) | Not listed in the library |
+| Stakeholder Approved | Listed with its description; no video link |
+| Published | Listed as *Published* with its video link and publication date |
+
+Before an entry can leave *Internal Only* it needs a category and a description or objective; *Published* also needs the video link and the publication date. Nothing is filled in automatically.
+
 ## Roles
 
 | Role | Can |
@@ -138,7 +155,7 @@ Alerts appear on the Overview and in the internal **notification center**. Direc
 
 ## Before using it
 
-1. Publish the updated `firestore.rules`. They make `eduApproval` manager-only.
+1. Publish the updated `firestore.rules`. They make `eduApproval` and `eduVisibility` manager-only.
 2. Nothing else to do: the client copy publishes and updates itself whenever a director, manager or administrator has the app open.
 
 ## Tests

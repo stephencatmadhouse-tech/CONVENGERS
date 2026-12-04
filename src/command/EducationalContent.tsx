@@ -34,11 +34,12 @@ import { useCommand } from './context.tsx';
 import { Banner, Empty, Field, Modal } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
 import { episodeProductionStore } from '../firebase/opsStores.ts';
-import type { EduClarification, EduData, EduTopicStatus, EpisodeProduction, ProdChange } from '../types/index.ts';
+import { EDU_LIBRARY_CATEGORIES, type EduClarification, type EduData, type EduLibraryStatus, type EduTopicStatus, type EduVisibility, type EpisodeProduction, type ProdChange } from '../types/index.ts';
 import {
   EDU_FORMAT,
   EDU_LIGHT,
   TRIGGER_LABEL,
+  EDU_VISIBILITY,
   buildEdu,
   eduAlerts,
   eduKpis,
@@ -462,6 +463,9 @@ const EpisodeCard: React.FC<{ e: EduEpisode; open: boolean; onToggle: () => void
         <span className={`ed-ts ${e.topicStatus.replace(/\s/g, '').toLowerCase()}`}>{e.topicStatus}</span>
         <span className={`ed-cls ${e.classification}`}>{e.classification === 'time' ? 'Time-sensitive' : 'Non-time-sensitive'}</span>
         <span className="ed-st">{e.status}</span>
+        <span className={`ed-vis ${e.visibility}`} title={`Client library: ${EDU_VISIBILITY[e.visibility].note}`}>
+          {EDU_VISIBILITY[e.visibility].label}
+        </span>
         <span className="ed-pct">{e.readiness.pct}%</span>
       </button>
       {open && (
@@ -696,6 +700,13 @@ const EduEditor: React.FC<{ e: EduEpisode; rec?: EpisodeProduction; p: ReturnTyp
     proposeStart: '',
     proposeEnd: '',
     director: e.director || '',
+    libCategory: rec?.edu?.library?.category || '',
+    libSummary: rec?.edu?.library?.summary || '',
+    libThumb: rec?.edu?.library?.thumbnail || '',
+    libVideo: rec?.edu?.library?.video || '',
+    libDate: rec?.edu?.library?.publishedOn || '',
+    libStatus: rec?.edu?.library?.status || '',
+    visibility: (rec?.eduVisibility || 'internal') as EduVisibility,
   });
   const [att, setAtt] = useState(e.attachments);
   const [errs, setErrs] = useState<string[]>([]);
@@ -732,6 +743,13 @@ const EduEditor: React.FC<{ e: EduEpisode; rec?: EpisodeProduction; p: ReturnTyp
     if (f.targetCompletion && !isValidIso(f.targetCompletion)) er.push('Target completion date is not valid.');
     if (f.proposeStart && !isValidIso(f.proposeStart)) er.push('Proposed shooting date is not valid.');
     if (f.proposeEnd && f.proposeStart && f.proposeEnd < f.proposeStart) er.push('The proposed end date is before the start date.');
+    if (f.libThumb.trim() && !validUrl(f.libThumb)) er.push('The thumbnail is not a valid link.');
+    if (f.libVideo.trim() && !validUrl(f.libVideo)) er.push('The video / learning material is not a valid link.');
+    if (f.libDate && !isValidIso(f.libDate)) er.push('The publication date is not valid.');
+    if (f.visibility !== 'internal' && !f.libCategory) er.push('Choose a library category before approving the entry for stakeholders.');
+    if (f.visibility !== 'internal' && !f.libSummary.trim() && !f.objective.trim()) er.push('Add a short description (or the educational objective) before approving the entry for stakeholders.');
+    if (f.visibility === 'published' && !f.libVideo.trim()) er.push('A published entry needs its video or learning material link.');
+    if (f.visibility === 'published' && !f.libDate) er.push('A published entry needs its publication date.');
     setErrs(er);
     if (er.length) return;
     setBusy(true);
@@ -752,8 +770,17 @@ const EduEditor: React.FC<{ e: EduEpisode; rec?: EpisodeProduction; p: ReturnTyp
         references: refs,
         notes: f.notes.trim() || undefined,
         attachments: att,
+        library: {
+          ...(f.libCategory ? { category: f.libCategory } : {}),
+          ...(f.libSummary.trim() ? { summary: f.libSummary.trim() } : {}),
+          ...(f.libThumb.trim() ? { thumbnail: f.libThumb.trim() } : {}),
+          ...(f.libVideo.trim() ? { video: f.libVideo.trim() } : {}),
+          ...(f.libDate ? { publishedOn: f.libDate } : {}),
+          ...(f.libStatus ? { status: f.libStatus as EduLibraryStatus } : {}),
+        },
       },
-      changes.length ? changes.join(', ') : 'Episode details updated'
+      [...changes, ...(isManager && f.visibility !== e.visibility ? [`Client visibility: ${EDU_VISIBILITY[f.visibility].label}`] : [])].join(', ') || 'Episode details updated',
+      isManager && f.visibility !== e.visibility ? { eduVisibility: f.visibility } : {}
     );
     if (ok && f.proposeStart) {
       const pe = p.episodes.find((x) => x.id === e.id)!;
@@ -768,7 +795,6 @@ const EduEditor: React.FC<{ e: EduEpisode; rec?: EpisodeProduction; p: ReturnTyp
     setBusy(false);
     if (ok) onClose();
   };
-  void rec;
   void user;
   return (
     <Modal
@@ -845,6 +871,45 @@ const EduEditor: React.FC<{ e: EduEpisode; rec?: EpisodeProduction; p: ReturnTyp
           <input className="cv-input" value={f.techPerson} onChange={(x) => set({ techPerson: x.target.value })} />
         </Field>
         <p className="cv-dim full">Characters, actors and their availability are managed in Production Alignment and the Production & Content Calendar.</p>
+      </fieldset>
+      <fieldset className="cv-fieldset" disabled={!canEdit}>
+        <legend>Client library (Educational Content in the client portal)</legend>
+        <Field label="Library category">
+          <select className="cv-select" value={f.libCategory} onChange={(x) => set({ libCategory: x.target.value })}>
+            <option value="">Not set</option>
+            {EDU_LIBRARY_CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Content status" hint="Published is set by releasing the entry (visibility).">
+          <select className="cv-select" value={f.libStatus} onChange={(x) => set({ libStatus: x.target.value })}>
+            <option value="">Follow production progress</option>
+            <option>Upcoming</option>
+            <option>In Progress</option>
+          </select>
+        </Field>
+        <Field label="Short description for clients" className="full" hint="Plain language, no internal notes. Falls back to the educational objective.">
+          <textarea className="cv-textarea" rows={2} value={f.libSummary} onChange={(x) => set({ libSummary: x.target.value })} />
+        </Field>
+        <Field label="Thumbnail / featured image link" className="full" hint="A public image link (for example the video thumbnail). Google Drive files are never made public automatically.">
+          <input className="cv-input" value={f.libThumb} onChange={(x) => set({ libThumb: x.target.value })} />
+        </Field>
+        <Field label="Video or learning material link" className="full" hint="Shown to clients only once the entry is Published.">
+          <input className="cv-input" value={f.libVideo} onChange={(x) => set({ libVideo: x.target.value })} />
+        </Field>
+        <Field label="Publication date">
+          <input type="date" className="cv-input" value={f.libDate} onChange={(x) => set({ libDate: x.target.value })} />
+        </Field>
+        <Field label="Client visibility" hint={isManager ? EDU_VISIBILITY[f.visibility].note : 'Set by a director, project manager or administrator.'}>
+          <select className="cv-select" aria-label="Client visibility" value={f.visibility} disabled={!isManager} onChange={(x) => set({ visibility: x.target.value as EduVisibility })}>
+            {(Object.keys(EDU_VISIBILITY) as EduVisibility[]).map((v) => (
+              <option key={v} value={v}>
+                {EDU_VISIBILITY[v].label}
+              </option>
+            ))}
+          </select>
+        </Field>
       </fieldset>
       <fieldset className="cv-fieldset" disabled={!canEdit}>
         <legend>References, notes & attachments</legend>

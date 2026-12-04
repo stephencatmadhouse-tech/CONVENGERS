@@ -1290,7 +1290,7 @@ const TeamSection: React.FC<{ data: PortalProduction; onOpen: (id: string) => vo
               <span className="pa-tr-t">{e.title}</span>
               <Bar pct={e.readiness.pct} tone={e.readiness.ready ? 'good' : e.readiness.pct >= 50 ? 'info' : 'warn'} label={`Readiness ${e.readiness.pct}%`} />
               <span className="pa-tr-p">{e.readiness.pct}%</span>
-              <span className={`pc-st ${ASSIGN_TONE[e.assignment]}`}>{e.assignment}</span>
+              <span className={`pc-st pa-av-only ${ASSIGN_TONE[e.assignment]}`}>{e.assignment}</span>
             </button>
           </li>
         ))}
@@ -1677,7 +1677,7 @@ export const EpisodePanel: React.FC<{ e: PPEpisode; data: PortalProduction; onCl
                 <span className={`pc-st pa-av-only ${e.directorConfirmed ? 'good' : 'warn'}`}>{e.directorConfirmed ? 'Confirmed' : 'For confirmation'}</span>
               </li>
               {e.team.map((t) => (
-                <li key={t.role}>
+                <li key={t.role} className="pa-av-only">
                   <Avatar name={t.name || '?'} size={26} />
                   <span>
                     <b>{t.name || (t.required ? 'For assignment' : '—')}</b>
@@ -1687,7 +1687,7 @@ export const EpisodePanel: React.FC<{ e: PPEpisode; data: PortalProduction; onCl
                 </li>
               ))}
             </ul>
-            <p>
+            <p className="pa-av-only">
               Assignment status: <span className={`pc-st ${ASSIGN_TONE[e.assignment]}`}>{e.assignment}</span>
             </p>
           </section>

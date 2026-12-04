@@ -218,6 +218,28 @@ const EP_STATUS: Record<string, { label: string; tone: CCItem['tone'] }> = {
 };
 const EV_TONE: Record<EventStatus, CCItem['tone']> = { Scheduled: 'neutral', Confirmed: 'good', Ongoing: 'info', Completed: 'done', Rescheduled: 'warn', Postponed: 'warn', Cancelled: 'bad' };
 
+/** Stakeholder status vocabulary (public copy). */
+export type StakeholderStatus = 'Scheduled' | 'In Production' | 'For Review' | 'Completed' | 'Published' | 'Cancelled';
+const SH_TONE: Record<StakeholderStatus, CCItem['tone']> = { Scheduled: 'neutral', 'In Production': 'info', 'For Review': 'warn', Completed: 'done', Published: 'good', Cancelled: 'bad' };
+
+/**
+ * Plain status for stakeholders. "Published" only when the episode's educational content was released
+ * (library visibility Published) — never inferred from a date.
+ */
+export function stakeholderStatus(i: Pick<CCItem, 'source' | 'status' | 'start' | 'end' | 'confirmed'>, today: string, released: boolean): StakeholderStatus {
+  if (i.status === 'Cancelled') return 'Cancelled';
+  if (i.source === 'release') return released ? 'Published' : 'Scheduled';
+  if (i.source === 'episode') {
+    if (i.status === 'Completed') return released ? 'Published' : 'Completed';
+    if (i.status === 'For Review') return 'For Review';
+    if (i.confirmed && i.start <= today && today <= i.end) return 'In Production';
+    return 'Scheduled';
+  }
+  if (i.status === 'Completed') return 'Completed';
+  if (i.status === 'Ongoing') return 'In Production';
+  return 'Scheduled';
+}
+
 function talentStatus(a: 'Available' | 'Pending' | 'Unavailable' | undefined, confirmed: boolean): TalentStatus {
   if (a === 'Unavailable') return 'UNAVAILABLE';
   if (a === 'Available') return confirmed ? 'CONFIRMED FOR SHOOT' : 'AVAILABLE';
@@ -402,12 +424,26 @@ export function calendarItems(p: PortalProduction): CCItem[] {
       });
     });
 
+  if (hide) {
+    // stakeholder copy: plain statuses, no coordination flags
+    const released = new Set((p.edu || []).filter((e) => e.visibility === 'published').map((e) => e.id));
+    out.forEach((i) => {
+      const st = stakeholderStatus(i, p.today, !!i.episodeId && released.has(i.episodeId));
+      i.status = st;
+      i.tone = SH_TONE[st];
+      i.pending = false;
+      i.coordination = [];
+      delete i.coordinator;
+      delete i.notes;
+      if (i.source === 'release') i.title = `${i.episodeCode} — expected publication`;
+    });
+  }
   return out.sort((a, b) => (a.start + (a.startTime || a.callTime || '99')).localeCompare(b.start + (b.startTime || b.callTime || '99')) || a.title.localeCompare(b.title));
 }
 
 export const itemOnDay = (i: Pick<CCItem, 'start' | 'end'>, d: string) => i.start <= d && d <= i.end;
 export const itemInRange = (i: Pick<CCItem, 'start' | 'end'>, s: string, t: string) => i.start <= t && i.end >= s;
-const active = (i: CCItem) => i.status !== 'Completed' && i.status !== 'Cancelled' && i.status !== 'Filmed';
+const active = (i: CCItem) => i.status !== 'Completed' && i.status !== 'Cancelled' && i.status !== 'Filmed' && i.status !== 'Published';
 
 // ---------------------------------------------------------------------------
 // Construction-related production alerts (construction is a background reference only)
@@ -507,6 +543,8 @@ export function overview(items: CCItem[], opps: Opportunity[], today: string) {
     episodes: new Set(shoots.filter((i) => i.episodeId).map((i) => i.episodeId)).size,
     pending: upcoming.filter((i) => i.pending).length,
     timeSensitive: opps.filter(openOpportunity).length,
+    /** Expected publication dates still ahead. */
+    releases: items.filter((i) => i.source === 'release' && i.end >= today).length,
   };
 }
 
@@ -558,7 +596,7 @@ export interface Filters {
   category?: string;
   status?: string;
   timeSensitive?: boolean;
-  card?: 'shoots' | 'episodes' | 'pending' | 'time' | '';
+  card?: 'shoots' | 'episodes' | 'pending' | 'time' | 'releases' | '';
   hidden?: Partial<Record<ProdCategory, boolean>>;
   mine?: Set<string>;
 }
@@ -579,6 +617,7 @@ export function applyFilters(items: CCItem[], f: Filters, today: string): CCItem
     if (f.card === 'episodes' && !(i.category === 'shoot' && i.episodeId && active(i) && i.end >= today)) return false;
     if (f.card === 'pending' && !(i.pending && active(i) && i.end >= today)) return false;
     if (f.card === 'time' && !(i.timeSensitive && active(i))) return false;
+    if (f.card === 'releases' && !(i.source === 'release' && i.end >= today)) return false;
     if (q) {
       const hay = [i.title, i.episodeCode, i.topic, i.description, i.location, i.director, i.coordinator, CATEGORY[i.category]?.label, i.sub, ...i.people.flatMap((p) => [p.name, p.actor])].filter(Boolean).join(' ').toLowerCase();
       if (!hay.includes(q)) return false;

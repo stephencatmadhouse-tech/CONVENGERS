@@ -114,3 +114,39 @@ test('educational content: KPIs, the six alert triggers, Excel export', () => {
   assert.ok(validUrl('https://www.facebook.com/reel/1423018508769107'));
   assert.equal(validUrl('not a link'), false);
 });
+
+test('educational content: client library — visibility is manager-controlled, nothing shown by default, video only once published', async () => {
+  const { redactForPublic } = await import('./productionAlignment.ts');
+  const { libraryStatus } = await import('./eduContent.ts');
+  const lib = { category: 'Construction Quality', summary: 'Why rebar spacing matters', thumbnail: 'https://example.com/t.jpg', video: 'https://example.com/v', publishedOn: '2026-11-20' };
+  const recs: EpisodeProduction[] = [
+    { id: ep(6).id, edu: { library: lib } },
+    { id: ep(7).id, edu: { library: lib }, eduVisibility: 'stakeholder' },
+    { id: ep(8).id, edu: { library: lib }, eduVisibility: 'published' },
+  ];
+  const { p, list } = run(recs);
+  assert.ok(list.filter((e) => ![6, 7, 8].includes(e.number)).every((e) => e.visibility === 'internal'), 'internal by default');
+  assert.equal(list[5].library.category, 'Construction Quality', 'internal app keeps the details');
+  assert.equal(list[7].library.status, 'Published');
+  assert.notEqual(list[6].library.status, 'Published', 'approved is not released');
+  const pub = redactForPublic({ ...p, edu: list });
+  const e6 = pub.edu!.find((e) => e.number === 6)!;
+  const e7 = pub.edu!.find((e) => e.number === 7)!;
+  const e8 = pub.edu!.find((e) => e.number === 8)!;
+  assert.equal(e6.library.category, undefined, 'internal entries carry no library details');
+  assert.equal(e6.library.video, undefined);
+  assert.equal(e7.library.category, 'Construction Quality');
+  assert.equal(e7.library.video, undefined, 'video link hidden until published');
+  assert.equal(e8.library.video, 'https://example.com/v');
+  assert.ok(pub.edu!.every((e) => !e.techPerson && !e.coordinator && !e.clarifications.length));
+  // status: Published only through visibility; otherwise the team's status or production progress
+  assert.deepEqual(libraryStatus('internal', undefined, 'Not Started', false), { status: 'Upcoming', auto: true });
+  assert.deepEqual(libraryStatus('stakeholder', undefined, 'In Post-Production', false), { status: 'In Progress', auto: true });
+  assert.deepEqual(libraryStatus('stakeholder', 'In Progress', 'Not Started', false), { status: 'In Progress', auto: false });
+  assert.deepEqual(libraryStatus('stakeholder', 'Published' as any, 'Completed', true), { status: 'In Progress', auto: true }, 'a stored "Published" never publishes');
+  assert.deepEqual(libraryStatus('published', undefined, 'Not Started', false), { status: 'Published', auto: false });
+  // invalid links are dropped
+  const bad = run([{ id: ep(6).id, edu: { library: { thumbnail: 'javascript:alert(1)', video: 'not a link' } }, eduVisibility: 'published' }]).list[5];
+  assert.equal(bad.library.thumbnail, undefined);
+  assert.equal(bad.library.video, undefined);
+});

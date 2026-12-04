@@ -1090,3 +1090,9 @@
   align-items: center;
   gap: 4px;
 }
+
+/* Stakeholder copy: latest production updates */
+.cc-upd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cc-upd-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #eef0f5; }
+.cc-upd-list li:last-child { border-bottom: 0; }
+.cc-upd-list .pc-link { flex: 1 1 200px; text-align: left; }
