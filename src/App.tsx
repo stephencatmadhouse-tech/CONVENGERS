@@ -1400,6 +1400,23 @@ export default function App() {
     }
   };
 
+  /** Reopen an approved report as a draft; the approved version is kept unchanged in its version history. */
+  const reviseReport = async (id: string, reason: string) => {
+    if (!isManager) {
+      showToast('Only a Project Manager or System Administrator can revise an approved report.');
+      return;
+    }
+    const report = control.reports.find((r) => r.id === id);
+    if (!report) return;
+    try {
+      const res = await controlStore.reviseReport(id, user.name, reason);
+      await firestoreData.logAudit(user, 'REVISE_REPORT', 'Report', id, `${report.title} — ${reason.trim()}`);
+      toastStored(res, 'Report reopened for revision');
+    } catch (err) {
+      showToast(formatErrorForToast(err, 'Failed to revise report'));
+    }
+  };
+
   const deleteReport = async (id: string) => {
     try {
       await controlStore.deleteReport(id);
@@ -1486,6 +1503,7 @@ export default function App() {
       deleteIssue,
       saveReport,
       setReportPublishing,
+      reviseReport,
       deleteReport,
       captureSnapshot,
       freezeBaseline,

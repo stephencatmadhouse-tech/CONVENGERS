@@ -86,9 +86,10 @@ export interface MonthlyContent {
   progressEnd: ProgressPoint;
   progressGain: number | null;
   workstreams: ProjectMetrics['workstreams'];
-  weekly: { id: string; title: string; status: string; actual: number | null; summary: string; saved: boolean }[];
+  weekly: { id: string; title: string; status: string; actual: number | null; summary: string; saved: boolean; reference?: string }[];
   construction: { completed: ReportRow[]; delayed: ReportRow[]; ongoing: ReportRow[] };
-  production: { shoots: ReportRow[]; completed: number; scheduled: number; tentative: number; rescheduled: number };
+  /** windows = shoot windows inside the month; shoots also lists episodes planned in the month but moved out of it. */
+  production: { shoots: ReportRow[]; windows?: number; completed: number; scheduled: number; tentative: number; rescheduled: number };
   milestones: ReportRow[];
   issuesRaised: IssueRow[];
   issuesResolved: IssueRow[];
@@ -234,6 +235,20 @@ export function buildWeeklyContent(
   };
 }
 
+/** A Weekly Accomplishment Report from Narrative Reports (only the fields the monthly summary needs). */
+export interface WeeklyNarrativeRef {
+  reference: string;
+  type: string;
+  status: string;
+  periodStart: string;
+  updatedAt: string;
+  figures?: { actualPct?: number | null };
+  sections?: { key: string; text: string }[];
+}
+
+const NARRATIVE_RANK: Record<string, number> = { final: 4, approved: 3, review: 2, draft: 1 };
+const NARRATIVE_LABEL: Record<string, string> = { final: 'final', approved: 'approved', review: 'for review', draft: 'draft' };
+
 export function buildMonthlyContent(
   register: RegisterActivity[],
   milestones: Milestone[],
@@ -241,7 +256,8 @@ export function buildMonthlyContent(
   snapshots: ProgressSnapshot[],
   reports: ProjectReport[],
   anyDateInMonth: string,
-  today: string = todayIso()
+  today: string = todayIso(),
+  weeklyNarratives: WeeklyNarrativeRef[] = []
 ): MonthlyContent {
   const { start, end, key } = monthRange(anyDateInMonth);
   const asOf = end < today ? end : today;
@@ -258,14 +274,34 @@ export function buildMonthlyContent(
       const saved = reports.find((r) => r.id === id);
       const frozen = saved?.frozen ? (saved.frozen as WeeklyContent | undefined) : undefined;
       const snap = snapshotAt(snapshots, w.end < today ? w.end : today);
+      // Weekly Accomplishment Report from Narrative Reports: used when the week has no tracker weekly report
+      const wStart = w.start;
+      const nar = saved
+        ? undefined
+        : weeklyNarratives
+            .filter((n) => n.type === 'weekly' && n.periodStart === wStart)
+            .sort((a, b) => (NARRATIVE_RANK[b.status] || 0) - (NARRATIVE_RANK[a.status] || 0) || b.updatedAt.localeCompare(a.updatedAt))[0];
+      const narActual = nar && typeof nar.figures?.actualPct === 'number' ? nar.figures.actualPct : null;
+      const narSummary = nar ? (nar.sections || []).find((x) => x.key === 'summary')?.text.trim() || '' : '';
       weekly.push({
         id,
         title: `Week ${fmtRange(w.start, w.end)}`,
-        status: saved ? saved.status : 'not generated',
+        status: saved ? saved.status : nar ? `${NARRATIVE_LABEL[nar.status] || nar.status} · ${nar.reference}` : 'not generated',
         // Future weeks have no recorded value; the current week uses live data
-        actual: frozen ? frozen.metrics.actualPct : w.start > today ? null : w.end >= today ? metrics.actualPct : snap && snap.date >= w.start ? snap.actualPct : null,
-        summary: saved?.narrative.executiveSummary || frozen?.autoSummary || '',
-        saved: !!saved,
+        actual: frozen
+          ? frozen.metrics.actualPct
+          : narActual !== null
+          ? narActual
+          : w.start > today
+          ? null
+          : w.end >= today
+          ? metrics.actualPct
+          : snap && snap.date >= w.start
+          ? snap.actualPct
+          : null,
+        summary: saved?.narrative.executiveSummary || frozen?.autoSummary || narSummary,
+        saved: !!saved || !!nar,
+        ...(nar ? { reference: nar.reference } : {}),
       });
     }
     w = weekRange(addDays(w.end, 1));
@@ -278,7 +314,24 @@ export function buildMonthlyContent(
     .filter((r) => r.stream === 'Construction' && r.status === 'Ongoing' && r.start && r.start <= end && (r.finish || r.start) >= start)
     .map((r) => row(r, asOf));
   const shootsReg = register.filter((r) => r.kind === 'episode' && r.start && r.start <= end && (r.finish || r.start) >= start);
-  const shoots = shootsReg.map((r) => row(r, asOf, `${r.episodeStatus || ''} · ${r.location || ''}`));
+  const movedFrom = (r: RegisterActivity) =>
+    r.plannedStart && r.start && (r.plannedStart !== r.start || (r.plannedFinish || r.plannedStart) !== (r.finish || r.start))
+      ? ` · rescheduled from ${fmtRange(r.plannedStart, r.plannedFinish || r.plannedStart)}`
+      : '';
+  // Episodes originally planned (baseline) in this month whose shoot was moved out of it
+  const movedOut = register.filter(
+    (r) => r.kind === 'episode' && !shootsReg.includes(r) && r.plannedStart && r.plannedStart <= end && (r.plannedFinish || r.plannedStart) >= start
+  );
+  const shoots = [
+    ...shootsReg.map((r) => row(r, asOf, [r.episodeStatus, r.location].filter(Boolean).join(' · ') + movedFrom(r))),
+    ...movedOut.map((r) =>
+      row(
+        r,
+        asOf,
+        `Rescheduled to ${r.start ? fmtRange(r.start, r.finish || r.start) : 'a date to be confirmed'} · originally ${fmtRange(r.plannedStart!, r.plannedFinish || r.plannedStart!)}`
+      )
+    ),
+  ];
   const milestonesRows = register.filter((r) => r.kind === 'milestone' && r.finish && r.finish >= start && (r.start || r.finish) <= end).map((r) => row(r, asOf));
 
   const issuesRaised = issues.filter((i) => inRange(i.raisedDate, start, end)).map(issueRow);
@@ -305,7 +358,9 @@ export function buildMonthlyContent(
   const autoSummary = [
     `${monthLabel(key)}: overall physical accomplishment ${metrics.actualPct}% vs ${metrics.plannedPct}% planned (${fmtVar(metrics.variancePct)}); health ${metrics.health}.`,
     gain !== null ? `Progress gained during the month: ${gain >= 0 ? '+' : ''}${gain} pts.` : 'Monthly progress gain is unavailable (no snapshot at the start of the month).',
-    `${completed.length} construction activit${completed.length === 1 ? 'y' : 'ies'} completed, ${delayed.length} delayed; ${plural(shootsReg.length, 'production shoot window')} in the month.`,
+    `${completed.length} construction activit${completed.length === 1 ? 'y' : 'ies'} completed, ${delayed.length} delayed; ${plural(shootsReg.length, 'production shoot window')} in the month${
+      movedOut.length ? `, ${plural(movedOut.length, 'episode shoot')} rescheduled out of the month` : ''
+    }.`,
     `Forecast completion ${fmtDate(metrics.projectedCompletion)} vs target ${fmtDate(metrics.targetCompletion)}.`,
   ].join(' ');
 
@@ -324,10 +379,11 @@ export function buildMonthlyContent(
     construction: { completed, delayed, ongoing },
     production: {
       shoots,
+      windows: shootsReg.length,
       completed: shootsReg.filter((r) => r.episodeStatus === 'Completed').length,
       scheduled: shootsReg.filter((r) => r.episodeStatus === 'Scheduled').length,
       tentative: shootsReg.filter((r) => r.episodeStatus === 'Planned' || r.episodeStatus === 'For Confirmation').length,
-      rescheduled: shootsReg.filter((r) => r.episodeStatus === 'Rescheduled' || r.revisionCount > 0).length,
+      rescheduled: shootsReg.filter((r) => r.episodeStatus === 'Rescheduled' || r.revisionCount > 0 || movedFrom(r)).length + movedOut.length,
     },
     milestones: milestonesRows,
     issuesRaised,

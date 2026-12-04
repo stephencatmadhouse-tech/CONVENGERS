@@ -327,7 +327,24 @@ export interface ProjectReport {
   publishedBy?: string;
   archivedAt?: string;
   archivedBy?: string;
+  /** Earlier approved versions, kept when a manager revises an approved report (append-only). */
+  versions?: ReportVersion[];
   localOnly?: boolean;
+}
+
+/** An approved report version superseded by a revision. Never edited or removed. */
+export interface ReportVersion {
+  version: number;
+  status: ReportStatus;
+  narrative: ReportNarrative;
+  frozen: any;
+  approvedAt?: string;
+  approvedBy?: string;
+  publishedAt?: string;
+  publishedBy?: string;
+  revisedAt: string;
+  revisedBy: string;
+  reason: string;
 }
 
 export interface SystemSettings {

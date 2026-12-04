@@ -54,6 +54,7 @@ export interface CommandActions {
   deleteIssue: (id: string) => Promise<void>;
   saveReport: (r: ProjectReport) => Promise<void>;
   setReportPublishing: (id: string, to: 'published' | 'archived') => Promise<void>;
+  reviseReport: (id: string, reason: string) => Promise<void>;
   deleteReport: (id: string) => Promise<void>;
   captureSnapshot: (manual?: boolean) => Promise<void>;
   freezeBaseline: () => Promise<void>;

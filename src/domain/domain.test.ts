@@ -581,3 +581,46 @@ test('daily report workflow: submission never approves; only reviewers approve; 
   assert.deepEqual(reviewActions('submitted').map((a) => a.to), ['under_review', 'approved', 'returned']);
   assert.ok(reviewActions('under_review').find((a) => a.to === 'returned')!.needsRemarks);
 });
+
+test('monthly report: completed episodes, episodes rescheduled out of the month, narrative weekly reports', () => {
+  const day = '2026-12-04';
+  const eps = INITIAL_EPISODES.map((e) =>
+    e.number <= 5
+      ? { ...e, status: 'Completed' as const }
+      : e.number >= 6 && e.number <= 8
+      ? { ...e, status: 'Rescheduled' as const, shootStart: '2026-12-14', shootEnd: '2026-12-16' }
+      : e
+  );
+  // the original (baseline) November dates are preserved when an episode is rescheduled
+  const ov: Record<string, any> = { ...INITIAL_OVERRIDES };
+  INITIAL_EPISODES.filter((e) => e.number >= 6 && e.number <= 8).forEach((e) => {
+    const k = `e|${e.id}|s`;
+    ov[k] = { ...(ov[k] || {}), key: k, baselineStart: e.shootStart, baselineFinish: e.shootEnd, revisionCount: 1 };
+  });
+  const reg = buildRegister({ ...input, episodes: eps, overrides: ov }, day);
+  const nar = [
+    { reference: 'WAR-2026-11-16', type: 'weekly', status: 'approved', periodStart: '2026-11-16', updatedAt: '2026-11-23T00:00:00Z', figures: { actualPct: 6.1 }, sections: [{ key: 'summary', text: 'Week 3 summary.' }] },
+    { reference: 'WAR-2026-11-23-old', type: 'weekly', status: 'draft', periodStart: '2026-11-23', updatedAt: '2026-11-29T00:00:00Z', figures: { actualPct: 6.3 }, sections: [] },
+    { reference: 'WAR-2026-11-23', type: 'weekly', status: 'review', periodStart: '2026-11-23', updatedAt: '2026-11-30T00:00:00Z', figures: { actualPct: 6.4 }, sections: [{ key: 'summary', text: 'Week 4 summary.' }] },
+  ];
+  const tracker = [{ id: 'W-2026-11-09', type: 'weekly', status: 'published', narrative: { executiveSummary: 'Tracker week.' } } as any];
+  const m = buildMonthlyContent(reg, INITIAL_MILESTONES, [], [], tracker, '2026-11-01', day, nar);
+
+  const p = m.production;
+  assert.equal(p.windows, 5, 'Ep 1-5 shoot in November');
+  assert.equal(p.completed, 5);
+  assert.equal(p.rescheduled, 3, 'Ep 6-8 were planned in November and moved');
+  const moved = p.shoots.filter((r) => /^Rescheduled to/.test(r.note));
+  assert.equal(moved.length, 3);
+  assert.ok(moved.every((r) => r.note.includes('December 14') && /originally November/.test(r.note)), moved.map((r) => r.note).join(' | '));
+  assert.ok(p.shoots.filter((r) => r.status === 'Completed').length === 5);
+  assert.match(m.autoSummary, /3 episode shoots rescheduled out of the month/);
+
+  const wk = (s: string) => m.weekly.find((w) => w.id === `W-${s}`)!;
+  assert.equal(wk('2026-11-09').status, 'published', 'tracker weekly report wins');
+  assert.equal(wk('2026-11-16').status, 'approved · WAR-2026-11-16');
+  assert.equal(wk('2026-11-16').actual, 6.1);
+  assert.equal(wk('2026-11-16').summary, 'Week 3 summary.');
+  assert.equal(wk('2026-11-23').status, 'for review · WAR-2026-11-23', 'most advanced status first');
+  assert.equal(wk('2026-11-30').status, 'not generated');
+});

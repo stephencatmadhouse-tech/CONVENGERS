@@ -50,6 +50,9 @@ Monthly Construction Progress Report — consolidated week by week from the week
   * the conclusion of each approved weekly report;
   * links to the weekly reports.
 * **Weekly & Monthly Reports (the tracker-based reports):** they now include a **Daily Construction Reports** section. It shows coverage, missing days, worker-days, and each report's reference (linked), preparer, status, activities, manpower, photos and concerns. The section is also in the CSV export. Reports approved before this change keep their frozen content.
+* **Monthly report → Weekly accomplishment summary:** a week without a tracker weekly report now shows the Weekly Accomplishment Report from Narrative Reports for that week (its status and reference, progress at week end and executive summary). The most advanced one is used: Final, then Approved, For Review, Draft.
+* **Monthly report → Production performance:** episodes originally planned in the month (baseline dates) but moved out of it are listed as *Rescheduled to <new dates> · originally <dates>* and counted under *Rescheduled*. *Shoot windows* counts only shoots that fall inside the month.
+* **Revising an approved tracker report (managers):** *Revise report* on an approved or published report asks for a reason, then reopens it as a draft with live figures. The approved version (figures, narrative, approval and publishing details) is kept unchanged under *Earlier approved versions* and can be viewed at any time; the security rules allow versions only to be appended, never changed or removed. A published report stays on the client portal as published until the revision is approved and published again. Every revision is in the audit log (`REVISE_REPORT`).
 * **Where it runs:** the automation runs in the app for signed-in staff, so updates happen as soon as anyone on the team has the app open.
 
 ## Report types

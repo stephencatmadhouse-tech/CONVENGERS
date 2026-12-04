@@ -234,11 +234,28 @@ service cloud.firestore {
       allow read: if isInternal();
       allow create: if isStaff() && isValidId(reportId) && incoming().id == reportId
         && incoming().type in ['weekly', 'monthly']
-        && incoming().status in ['draft', 'review'];
+        && incoming().status in ['draft', 'review']
+        && !('versions' in incoming());
       // Drafts / reports under review: staff may edit and submit; only managers approve.
+      // Earlier approved versions are carried unchanged.
       allow update: if isStaff() && existing().status in ['draft', 'review']
         && incoming().id == existing().id && incoming().type == existing().type
+        && incoming().get('versions', []) == existing().get('versions', [])
         && (incoming().status in ['draft', 'review'] || (isManager() && incoming().status == 'approved'));
+      // Revision (managers): an approved report reopens as a draft; the approved version is appended to
+      // `versions` exactly as it was, and earlier versions stay untouched.
+      allow update: if isManager() && existing().status in ['approved', 'published', 'archived']
+        && incoming().status == 'draft'
+        && incoming().id == existing().id && incoming().type == existing().type
+        && incoming().periodStart == existing().periodStart && incoming().periodEnd == existing().periodEnd
+        && !('frozen' in incoming())
+        && incoming().versions is list
+        && incoming().versions.size() == existing().get('versions', []).size() + 1
+        && incoming().versions == existing().get('versions', []).concat([incoming().versions[existing().get('versions', []).size()]])
+        && incoming().versions[existing().get('versions', []).size()].frozen == existing().frozen
+        && incoming().versions[existing().get('versions', []).size()].narrative == existing().narrative
+        && incoming().versions[existing().get('versions', []).size()].reason is string
+        && incoming().versions[existing().get('versions', []).size()].reason.size() > 0;
       // Approved / published reports are frozen: only the publishing status may change.
       allow update: if isManager() && existing().status in ['approved', 'published', 'archived']
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'publishedAt', 'publishedBy', 'archivedAt', 'archivedBy', 'updatedAt', 'updatedBy'])

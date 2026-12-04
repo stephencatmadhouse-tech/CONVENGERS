@@ -255,6 +255,7 @@ The System Administrator assigns roles in **Admin Panel → user list**. New sig
 * Staff create drafts and submit them for review. Project Managers approve, publish and archive. The rules enforce the same permissions.
 * Publishing writes a **sanitized copy** to `portal`: construction progress, phases, milestones, dates with their commitment (Confirmed / Tentative / Target) and the narratives written for clients. It never includes responsible persons, internal remarks, issues, corrective actions, procurement, budget or production details. This is covered by unit tests.
 * Approved reports are frozen. Publishing or archiving changes only their status.
+* A manager can revise an approved report: it reopens as a draft and the approved version is kept, append-only, in its version history.
 * Every step is recorded in the item's history and in the audit log.
 
 ### New internal modules

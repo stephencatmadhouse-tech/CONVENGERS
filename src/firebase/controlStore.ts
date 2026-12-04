@@ -204,6 +204,43 @@ class ControlStore {
     return this.put('reports', r as Rec);
   }
 
+  /**
+   * Reopen an approved report as a draft with live figures. The approved version (figures, narrative,
+   * approval and publishing details) is appended to `versions` and never changes afterwards.
+   */
+  public async reviseReport(id: string, by: string, reason: string): Promise<WriteResult> {
+    const existing = this.getState().reports.find((x) => x.id === id);
+    if (!existing) throw new Error('Report not found.');
+    if (!LOCKED.includes(existing.status) || !existing.frozen) throw new Error('Only approved reports can be revised.');
+    if (!reason.trim()) throw new Error('Give the reason for the revision.');
+    const now = new Date().toISOString();
+    const prior = existing.versions || [];
+    const { frozen, approvedAt, approvedBy, publishedAt, publishedBy, archivedAt: _a, archivedBy: _b, localOnly: _l, ...rest } = existing;
+    const next: ProjectReport = {
+      ...rest,
+      status: 'draft',
+      versions: [
+        ...prior,
+        {
+          version: prior.length + 1,
+          status: existing.status,
+          narrative: existing.narrative,
+          frozen,
+          ...(approvedAt ? { approvedAt } : {}),
+          ...(approvedBy ? { approvedBy } : {}),
+          ...(publishedAt ? { publishedAt } : {}),
+          ...(publishedBy ? { publishedBy } : {}),
+          revisedAt: now,
+          revisedBy: by,
+          reason: reason.trim(),
+        },
+      ],
+      updatedAt: now,
+      updatedBy: by,
+    };
+    return this.put('reports', next as Rec);
+  }
+
   /** Publishing-status change of a locked report (content is never changed). */
   public async setReportStatus(id: string, to: 'approved' | 'published' | 'archived', by: string): Promise<WriteResult> {
     const existing = this.getState().reports.find((x) => x.id === id);

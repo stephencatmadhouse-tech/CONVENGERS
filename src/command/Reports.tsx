@@ -28,7 +28,7 @@ import { Banner, Kpi, StatusPill, Empty, ConfirmDialog, downloadFile, pct, Healt
 import { parseParams } from './Tracker.tsx';
 import { LOGO_SVG } from '../constants/assets.ts';
 import { useStore } from '../firebase/useStore.ts';
-import { dailyReportStore } from '../firebase/opsStores.ts';
+import { dailyReportStore, narrativeStore } from '../firebase/opsStores.ts';
 import { summarizeDailyReports, type DailySummary } from '../domain/dailyCompliance.ts';
 import { useNarrativeSchedule } from './narrativeApi.ts';
 
@@ -73,14 +73,23 @@ export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
 
   // Daily Construction Reports of the period (submitted / under review / approved) and the required reporter's coverage
   const dailyStore = useStore(dailyReportStore);
+  // Weekly Accomplishment Reports prepared in Narrative Reports (used by the monthly weekly summary)
+  const narStore = useStore(narrativeStore, type === 'monthly');
   const sched = useNarrativeSchedule();
   const live = useMemo<ReportContent>(() => {
     const daily = summarizeDailyReports(dailyStore.items, range.start, range.end, today, sched.dailyReporter || null);
     return type === 'weekly'
       ? { ...buildWeeklyContent(register, data.milestones, issues, snapshots, anchor, today), daily }
-      : { ...buildMonthlyContent(register, data.milestones, issues, snapshots, reports, anchor, today), daily };
-  }, [type, register, data.milestones, issues, snapshots, reports, anchor, today, dailyStore.items, range.start, range.end, sched.dailyReporter]);
-  const content: ReportContent = approved && saved?.frozen ? (saved.frozen as ReportContent) : live;
+      : { ...buildMonthlyContent(register, data.milestones, issues, snapshots, reports, anchor, today, narStore.items), daily };
+  }, [type, register, data.milestones, issues, snapshots, reports, anchor, today, dailyStore.items, narStore.items, range.start, range.end, sched.dailyReporter]);
+  // Earlier approved versions (kept when an approved report is revised)
+  const versions = saved?.versions || [];
+  const [viewVersion, setViewVersion] = useState<number | null>(null);
+  useEffect(() => setViewVersion(null), [id]);
+  const shownVersion = viewVersion !== null ? versions[viewVersion] : undefined;
+  const content: ReportContent = shownVersion ? (shownVersion.frozen as ReportContent) : approved && saved?.frozen ? (saved.frozen as ReportContent) : live;
+  const [confirmRevise, setConfirmRevise] = useState(false);
+  const [reviseReason, setReviseReason] = useState('');
 
   const [narrative, setNarrative] = useState<ReportNarrative>(saved?.narrative || {});
   const [dirty, setDirty] = useState(false);
@@ -115,6 +124,7 @@ export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
       status,
       narrative,
       frozen: status === 'approved' ? { ...live, narrativeAtApproval: narrative } : undefined,
+      ...(saved?.versions?.length ? { versions: saved.versions } : {}),
       createdAt: saved?.createdAt || now,
       createdBy: saved?.createdBy || user.name,
       updatedAt: now,
@@ -134,6 +144,14 @@ export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
     setConfirmPublish(null);
     setBusy(true);
     await actions.setReportPublishing(id, to);
+    setBusy(false);
+  };
+  const revise = async () => {
+    if (!reviseReason.trim()) return;
+    setConfirmRevise(false);
+    setBusy(true);
+    await actions.reviseReport(id, reviseReason);
+    setReviseReason('');
     setBusy(false);
   };
   const approve = async () => {
@@ -214,11 +232,22 @@ export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
                   {saved!.status === 'published' ? 'Unpublish & archive' : 'Archive'}
                 </button>
               )}
+              <button type="button" className="cv-btn sm" disabled={busy} onClick={() => setConfirmRevise(true)}>
+                Revise report
+              </button>
             </span>
           )}
         </Banner>
       ) : (
         <Banner kind="info">
+          {versions.length > 0 && (
+            <div style={{ marginBottom: 6 }}>
+              <b>Revision {versions.length + 1}</b> — reopened by {versions[versions.length - 1].revisedBy} on {fmtDate(versions[versions.length - 1].revisedAt.slice(0, 10))}:{' '}
+              {versions[versions.length - 1].reason}
+              {versions.some((v) => v.status === 'published') &&
+                ' The client portal keeps showing the previously published version until this revision is approved and published again.'}
+            </div>
+          )}
           {saved ? 'Draft report' : 'Not yet generated'} — figures below are computed live from the master register
           {range.end >= today ? ' and will keep updating until the period ends and the report is approved' : ''}. Approve to freeze it into the archive.
         </Banner>
@@ -226,9 +255,35 @@ export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
       {saved?.localOnly && <Banner kind="warn">This report is saved on this device only (shared report storage is not enabled yet). Other users and devices cannot see it.</Banner>}
       {!sharedStorage.reports && !saved && <Banner kind="warn">Shared report storage is unavailable; saving will keep this report on this device only.</Banner>}
 
-      <div className="cv-grid" style={{ gridTemplateColumns: editable ? 'minmax(0,1fr) minmax(280px, 380px)' : 'minmax(0,1fr)', alignItems: 'start' }}>
-        <ReportDocument content={content} narrative={approved ? saved!.narrative : narrative} title={title} report={saved} />
-        {editable && (
+      {versions.length > 0 && (
+        <div className="cv-card" style={{ marginBottom: 12 }}>
+          <div className="cv-card-h">
+            <h3 className="cv-card-t">Earlier approved versions</h3>
+            <span className="cv-card-note">Kept unchanged for the audit trail</span>
+          </div>
+          <ul className="cv-list" style={{ margin: 0, paddingLeft: 18 }}>
+            {versions.map((v, i) => (
+              <li key={v.version} style={{ marginBottom: 4 }}>
+                <b>Version {v.version}</b> — {v.status}
+                {v.approvedBy ? `, approved by ${v.approvedBy}${v.approvedAt ? ` on ${fmtDate(v.approvedAt.slice(0, 10))}` : ''}` : ''}; revised by {v.revisedBy} on{' '}
+                {fmtDate(v.revisedAt.slice(0, 10))}: {v.reason}{' '}
+                <button type="button" className="cv-btn sm ghost" onClick={() => setViewVersion(viewVersion === i ? null : i)}>
+                  {viewVersion === i ? 'Show current' : 'View'}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {shownVersion && (
+            <Banner kind="warn">
+              Showing superseded version {shownVersion.version} (figures frozen on {fmtDate((shownVersion.approvedAt || shownVersion.revisedAt).slice(0, 10))}). It is not the current report.
+            </Banner>
+          )}
+        </div>
+      )}
+
+      <div className="cv-grid" style={{ gridTemplateColumns: editable && !shownVersion ? 'minmax(0,1fr) minmax(280px, 380px)' : 'minmax(0,1fr)', alignItems: 'start' }}>
+        <ReportDocument content={content} narrative={shownVersion ? shownVersion.narrative : approved ? saved!.narrative : narrative} title={title} report={saved} />
+        {editable && !shownVersion && (
           <div className="cv-card" style={{ position: 'sticky', top: 80 }}>
             <div className="cv-card-h">
               <h3 className="cv-card-t">Narrative editor</h3>
@@ -296,6 +351,32 @@ export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
           confirmLabel={confirmPublish === 'published' ? 'Publish' : 'Archive'}
           onConfirm={() => changePublishing(confirmPublish)}
           onCancel={() => setConfirmPublish(null)}
+        />
+      )}
+      {confirmRevise && (
+        <ConfirmDialog
+          title="Revise this approved report?"
+          message={
+            <>
+              <b>{title}</b> reopens as a draft with figures computed live from the current records. The approved version — its figures, narrative and
+              approval — is kept unchanged under <i>Earlier approved versions</i>. Approve the revision to lock it again
+              {saved?.status === 'published' ? '; the client portal keeps the published version until you publish the revision' : ''}.
+              <label className="cv-field" style={{ marginTop: 10 }}>
+                <span>Reason for the revision *</span>
+                <textarea
+                  className="cv-textarea"
+                  aria-label="Reason for the revision"
+                  value={reviseReason}
+                  onChange={(e) => setReviseReason(e.target.value)}
+                  placeholder="e.g. Episodes 1–5 completed and weekly reports for November 16–29 added"
+                />
+              </label>
+              {!reviseReason.trim() && <div className="cv-dim">A reason is required.</div>}
+            </>
+          }
+          confirmLabel="Reopen for revision"
+          onConfirm={revise}
+          onCancel={() => setConfirmRevise(false)}
         />
       )}
       {confirmApprove && (
@@ -603,7 +684,7 @@ const MonthlyBody: React.FC<{ c: MonthlyContent; n: ReportNarrative }> = ({ c, n
     <h2>4. Production performance</h2>
     <Narr text={n.production} />
     <div className="cv-row" style={{ marginBottom: 6 }}>
-      <Pill label={`Shoot windows: ${c.production.shoots.length}`} color="#7026C8" />
+      <Pill label={`Shoot windows: ${c.production.windows ?? c.production.shoots.length}`} color="#7026C8" />
       <Pill label={`Completed: ${c.production.completed}`} color="#22A06B" />
       <Pill label={`Scheduled: ${c.production.scheduled}`} color="#A34FEA" />
       <Pill label={`Tentative: ${c.production.tentative}`} color="#F5A623" />
