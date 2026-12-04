@@ -31,6 +31,17 @@ Episode structure is fixed:
 * Episodes 1 and 24 are standalone.
 * Episodes 2–23 run 3:00 each: a 1:30 educational segment and a 1:30 film/story segment. Each segment has its own shoot status.
 
+## Look and feel
+
+The styling follows the Convengers Bahay Build **Brand Mood Board**:
+
+* **Palette:** Deep Midnight Navy `#08051F` (primary), Electric Violet `#7A20F5` (accent), Vivid Purple `#B000FF` (energy), Metallic Gold `#F2C94C` (highlight), Silver `#C7CBD6` (neutral), White `#F7F7FB` (clean).
+* **Type:** Bebas Neue for titles, section headers and callouts; Montserrat for body text.
+* **Elements:** gold brush ribbons for section labels, chrome-silver titles with gold highlights, violet lightning and star-dust backgrounds, glowing navy glass panels.
+* **Workstreams:** construction is metallic gold, production is vivid purple, integrated uses both.
+
+The tokens sit at the top of `src/deck.html`, and the brand layer is the last block of its styles.
+
 ## Controls
 
 | Key / button | Action |

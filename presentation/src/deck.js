@@ -98,7 +98,7 @@ const EVSTATUS = {
   completed: { label: 'Completed', color: 'var(--green)', chip: 'green' },
   tentative: { label: 'Tentative', color: 'var(--yellow-s)', chip: 'yellow' },
   urgent: { label: 'Requires immediate coordination', color: 'var(--red)', chip: 'red' },
-  unconfirmed: { label: 'No confirmed schedule', color: '#6d7583', chip: 'gray' },
+  unconfirmed: { label: 'No confirmed schedule', color: '#65678b', chip: 'gray' },
 };
 const C_TYPES = ['Milestone', 'Site activity', 'Concrete pour', 'Inspection', 'Delivery', 'Engineering deadline', 'Work stoppage', 'Meeting', 'Other'];
 const P_TYPES = ['Educational + film shoot', 'Educational content shoot', 'Film sequence shoot', 'Standalone episode shoot', 'Episode shoot', 'Cast coordination', 'Script reading', 'Script deadline', 'Production meeting', 'Location preparation', 'Post-production', 'Stakeholder presentation', 'Event', 'Other'];
@@ -111,7 +111,7 @@ const READY = {
 };
 const SEV = ['Low', 'Medium', 'High', 'Critical'];
 const STEP_VALS = { '': 'Not reported', pending: 'Not started', progress: 'In progress', done: 'Done', issue: 'Issue / blocked', na: 'N/A' };
-const STEP_COLORS = { done: 'var(--green)', progress: 'var(--yellow-s)', issue: 'var(--red)', pending: '#59616e', '': '#2d333d' };
+const STEP_COLORS = { done: 'var(--green)', progress: 'var(--yellow-s)', issue: 'var(--red)', pending: '#545673', '': '#262147' };
 const STEPS = [
   { k: 'script', label: 'Script development', grp: 'A' },
   { k: 'approval', label: 'Script approval', grp: 'A' },
@@ -130,12 +130,12 @@ const STEPS = [
 ];
 const STEP_GROUPS = { A: 'Episode development', B: 'Production preparation', C: 'Production execution', D: 'Post-production' };
 const STAGES = {
-  notreported: { label: 'Not reported', color: '#3a414d', fg: '#c9ced8' },
-  notstarted: { label: 'Not started', color: '#5b6371', fg: '#fff' },
-  dev: { label: 'In development', color: '#e0a91f', fg: '#1a1400' },
+  notreported: { label: 'Not reported', color: '#312a5a', fg: '#c7cbd6' },
+  notstarted: { label: 'Not started', color: '#565876', fg: '#fff' },
+  dev: { label: 'In development', color: '#d9a93a', fg: '#1a1400' },
   ready: { label: 'Ready to shoot', color: '#3d8bff', fg: '#fff' },
-  shooting: { label: 'Shooting', color: '#a685ff', fg: '#140c2b' },
-  shot: { label: 'Shot', color: '#7b4dff', fg: '#fff' },
+  shooting: { label: 'Shooting', color: '#c266ff', fg: '#14062e' },
+  shot: { label: 'Shot', color: '#7a20f5', fg: '#fff' },
   post: { label: 'Post-production', color: '#22c3d6', fg: '#03262b' },
   delivered: { label: 'Delivered', color: '#2fc46b', fg: '#06210f' },
 };
@@ -156,11 +156,11 @@ const SLIDES = [
   { id: 's12', ws: 'O', short: 'Closing', title: 'Building Together. Creating Together.' },
 ];
 const NAV = [
-  { label: 'Monthly overview', slide: 1, color: '#ecebe6' },
+  { label: 'Monthly overview', slide: 1, color: '#ecebf5' },
   { label: 'Construction', slide: 3, color: 'var(--con)' },
   { label: 'Production', slide: 6, color: 'var(--pro)' },
   { label: 'Integrated coordination', slide: 8, color: 'linear-gradient(135deg,var(--con) 50%,var(--pro) 50%)' },
-  { label: 'Next month outlook', slide: 11, color: '#ecebe6' },
+  { label: 'Next month outlook', slide: 11, color: '#ecebf5' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -364,7 +364,7 @@ const allAlerts = () => {
   return manual.concat(autoAlerts()).filter((a) => passWs(a.workstream));
 };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : 'Medium');
-const sevColor = (s) => ({ Critical: 'var(--red)', High: 'var(--orange)', Medium: 'var(--yellow-s)', Low: '#6d7583' }[cap(s)] || '#6d7583');
+const sevColor = (s) => ({ Critical: 'var(--red)', High: 'var(--orange)', Medium: 'var(--yellow-s)', Low: '#65678b' }[cap(s)] || '#65678b');
 const isOpen = (st) => !/resolved|closed|decided/i.test(st || '');
 
 /* ------------------------------------------------------------------ */
@@ -400,15 +400,15 @@ function s1() {
   const r = R();
   return `<div class="cover"><div class="grid"></div>
   <svg class="bolt" viewBox="0 0 1100 1000" aria-hidden="true"><defs><filter id="glow"><feGaussianBlur stdDeviation="4"/></filter></defs>
-    <g fill="none" stroke="#b18cff" stroke-width="2.5" filter="url(#glow)" opacity=".8">
+    <g fill="none" stroke="#c77dff" stroke-width="2.5" filter="url(#glow)" opacity=".8">
       <path d="M560 40 L520 160 L585 230 L540 360 L610 420"/><path d="M900 120 L830 250 L880 310 L800 430"/><path d="M1060 520 L940 540 L900 620 L780 650"/>
       <path d="M300 760 L420 700 L470 760 L600 720"/><path d="M980 860 L900 780 L820 810 L760 720"/></g>
-    <g fill="none" stroke="#e9ddff" stroke-width="1.2" opacity=".9">
+    <g fill="none" stroke="#f0dcff" stroke-width="1.2" opacity=".9">
       <path d="M560 40 L520 160 L585 230 L540 360 L610 420"/><path d="M900 120 L830 250 L880 310 L800 430"/><path d="M1060 520 L940 540 L900 620 L780 650"/></g></svg>
   <img class="house" src="${IMG.house}" alt="Convengers Bahay Build — three-storey house rendering">
   <div class="left">
     <img class="wordmark rise" src="${IMG.wordmark}" alt="Convengers — Construction Multiverse (official logo)">
-    <h1 class="rise d1">Convengers<br><span>Bahay Build</span></h1>
+    <h1 class="rise d1"><b class="t1">Convengers</b><br><span>Bahay Build</span></h1>
     <div class="sub1 rise d2">Integrated Monthly Project<br>&amp; Production Alignment</div>
     <div class="sub2 rise d3">Two Workstreams. One Vision. One Successful Delivery.</div>
   </div>
@@ -518,10 +518,10 @@ function s3() {
       <div class="fwlist">${con.map((t, i) => `<div class="fwitem"><span class="n">${i + 1}</span>${esc(t)}</div>`).join('')}</div></div>
     <div class="fwhub rise d2">
       <svg class="links" viewBox="0 0 520 700" preserveAspectRatio="none" aria-hidden="true">
-        <path class="dash" d="M0 200 C 120 200, 130 350, 260 350" stroke="#f5c518" stroke-width="3" fill="none"/>
-        <path class="dash" d="M0 500 C 120 500, 130 350, 260 350" stroke="#f5c518" stroke-width="3" fill="none"/>
-        <path class="dash" d="M520 200 C 400 200, 390 350, 260 350" stroke="#a685ff" stroke-width="3" fill="none"/>
-        <path class="dash" d="M520 500 C 400 500, 390 350, 260 350" stroke="#a685ff" stroke-width="3" fill="none"/>
+        <path class="dash" d="M0 200 C 120 200, 130 350, 260 350" stroke="#f2c94c" stroke-width="3" fill="none"/>
+        <path class="dash" d="M0 500 C 120 500, 130 350, 260 350" stroke="#f2c94c" stroke-width="3" fill="none"/>
+        <path class="dash" d="M520 200 C 400 200, 390 350, 260 350" stroke="#c266ff" stroke-width="3" fill="none"/>
+        <path class="dash" d="M520 500 C 400 500, 390 350, 260 350" stroke="#c266ff" stroke-width="3" fill="none"/>
       </svg>
       <div class="hubcol"><div class="hub"><div><img src="${IMG.emblem}" alt=""><b>Project<br>Manager</b><small>Central coordination</small></div></div>
         <div class="orbits">${orb.map(([t]) => `<span class="orbit">${esc(t)}</span>`).join('')}</div></div>
@@ -551,7 +551,7 @@ function milestoneTimeline(ms) {
     if (m.status === 'completed') return 'var(--green)';
     if (m.status === 'delayed' || passed) return 'var(--red)';
     if (m === cur) return 'var(--yellow)';
-    return '#c8ced8';
+    return '#c7cbd6';
   };
   return `<div class="timeline">
     <div class="tl-line"></div>${lastDone >= 0 ? `<div class="tl-done" style="width:${pos(lastDone)}%"></div>` : ''}
@@ -582,7 +582,7 @@ function s4() {
       <div class="scroll" data-minzoom=".67">${listRows(c.pending, penIcon, emptyBox('No pending items entered', ['Pending approvals', 'Outstanding drawings', 'Pending procurement', 'Required decisions', 'Activities awaiting coordination'], true))}</div>${pencil('construction')}</div>
    </div>
    <div class="panel C rise d2" style="flex:none;padding-bottom:8px"><div class="ptitle"><span class="tag">D</span>Construction milestone tracker
-      <div class="tl-legend"><span><i style="background:var(--green)"></i>Completed</span><span><i style="background:var(--yellow)"></i>Current</span><span><i style="background:#0d0f13;box-shadow:0 0 0 2px #c8ced8"></i>Upcoming</span><span><i style="background:var(--red)"></i>Delayed / confirm</span><span style="color:var(--red)">▼ Critical date</span></div></div>
+      <div class="tl-legend"><span><i style="background:var(--green)"></i>Completed</span><span><i style="background:var(--yellow)"></i>Current</span><span><i style="background:#090619;box-shadow:0 0 0 2px #c7cbd6"></i>Upcoming</span><span><i style="background:var(--red)"></i>Delayed / confirm</span><span style="color:var(--red)">▼ Critical date</span></div></div>
       ${milestoneTimeline(c.milestones)}${pencil('milestones')}</div>
    <div class="panel C rise d3" style="flex:.5;min-height:150px"><div class="ptitle"><span class="tag">E</span>Construction concerns<span class="cnt">${concerns.filter((x) => isOpen(x.status)).length} open</span></div>
       <div class="scroll" data-minzoom=".67">${concerns.length ? `<table class="t"><tr><th></th><th>Identified issue</th><th>Impact on the project</th><th>Responsible</th><th>Required action</th><th>Target</th><th>Status</th></tr>
@@ -633,7 +633,7 @@ function mepData() {
 }
 const mepSheets = () => mepData().sheets || [];
 const mepShown = () => mepSheets().filter((x) => UI.mepDisc === 'all' || x.disc === UI.mepDisc);
-const mepDisc = (d) => DISC[d] || { label: 'MEP', color: '#9aa2ae' };
+const mepDisc = (d) => DISC[d] || { label: 'MEP', color: '#9597b3' };
 const mepStatChip = (st) => `<span class="chip ${MEPSTAT[st || 'For alignment'] || 'gray'}">${esc(st || 'For alignment')}</span>`;
 function mepRefSheets(ref) {
   const r = String(ref || '').toUpperCase();
@@ -764,10 +764,10 @@ function s6() {
       <div class="epgrid">${eps.map((e) => {
         const s = epStage(e), S = STAGES[s];
         const segs = e.kind === 'standalone' ? [(e.steps || {}).shoot] : [(e.steps || {}).shootEdu, (e.steps || {}).shootFilm];
-        return `<div class="ep ${epIssue(e) ? 'iss' : ''} ${filt !== 'all' && filt !== s ? 'dim' : ''}" data-open="ep:${esc(e.id)}" style="border-color:${s === 'notreported' ? '#2d3440' : S.color}">
-          <div class="no" style="color:${s === 'notreported' ? '#c9ced8' : S.color}">${pad(e.n)}</div><span class="kind">${e.kind === 'standalone' ? 'STANDALONE' : 'EDU + FILM'}</span>
-          <div class="stg" style="color:${s === 'notreported' ? '#8d95a3' : '#fff'}">${esc(S.label)}</div>
-          <div class="segs">${segs.map((v) => `<i style="background:${STEP_COLORS[v || ''] || '#2d333d'}"></i>`).join('')}</div></div>`;
+        return `<div class="ep ${epIssue(e) ? 'iss' : ''} ${filt !== 'all' && filt !== s ? 'dim' : ''}" data-open="ep:${esc(e.id)}" style="border-color:${s === 'notreported' ? '#272249' : S.color}">
+          <div class="no" style="color:${s === 'notreported' ? '#c7cbd6' : S.color}">${pad(e.n)}</div><span class="kind">${e.kind === 'standalone' ? 'STANDALONE' : 'EDU + FILM'}</span>
+          <div class="stg" style="color:${s === 'notreported' ? '#888aa8' : '#fff'}">${esc(S.label)}</div>
+          <div class="segs">${segs.map((v) => `<i style="background:${STEP_COLORS[v || ''] || '#262147'}"></i>`).join('')}</div></div>`;
       }).join('')}</div>
       <div class="structure">
         <div style="flex:1.4"><b>Episode structure · Ep 2–23 (3:00)</b><div class="segbar"><span class="e">Educational 1:30</span><span class="f">Film / story 1:30</span></div></div>
@@ -868,7 +868,7 @@ function s7() {
     </div>
     <div class="calside rise d2">
       <div class="panel P" style="flex:1;min-height:0"><div class="ptitle">${ICON.cam}Upcoming events<span class="cnt">${up.length}</span></div>
-        <div class="scroll uplist">${up.length ? up.map((e) => { const D = parseIso(e.start); return `<div class="u" data-open="ev:${esc(e.id)}"><div class="dt" style="border-color:${EVSTATUS[e.status] ? EVSTATUS[e.status].color : '#333'}"><small>${MON3[D.getMonth()].toUpperCase()}</small><b>${D.getDate()}</b></div>
+        <div class="scroll uplist">${up.length ? up.map((e) => { const D = parseIso(e.start); return `<div class="u" data-open="ev:${esc(e.id)}"><div class="dt" style="border-color:${EVSTATUS[e.status] ? EVSTATUS[e.status].color : '#252044'}"><small>${MON3[D.getMonth()].toUpperCase()}</small><b>${D.getDate()}</b></div>
           <div class="ut"><b>${esc(e.title)}</b><div class="meta">${esc(e.type)} · ${esc(fmtRange(e.start, e.end))}</div><div class="meta">${evChip(e.status).replace('class="chip', 'style="font-size:14px;padding:0 8px" class="chip')} ${basisTag(e.basis)} ${e.cast ? (e.castConfirmed ? '<span class="basis Confirmed">Cast confirmed</span>' : '<span class="basis Pending">Cast not confirmed</span>') : ''}</div></div></div>`; }).join('')
           : emptyBox('No upcoming production activities', ['Cast coordination', 'Script reading', 'Production meetings', 'Location preparation', 'Educational content shooting', 'Film sequence shooting', 'Stakeholder presentations'])}</div>${pencil('calendar')}</div>
       <div class="panel" style="flex:none;padding:14px 18px"><div style="font-size:18px;line-height:1.4;color:var(--text2)">Cast availability is shown as <b>not confirmed</b> until each cast member confirms. Click any day or event for details.</div></div>
@@ -933,15 +933,15 @@ function s9() {
     <div class="calside rise d2">
       <div class="panel" style="flex:none;padding:16px 18px"><div class="ptitle" style="font-size:21px;margin-bottom:10px">Legend</div>
         <div class="legend" style="flex-direction:column;align-items:flex-start;gap:8px">
-          <span><i style="background:#e0a91f"></i>Construction · confirmed</span><span><i style="background:#d9c36a"></i>Construction · projected / tentative</span><span><i style="background:#8fd19e"></i>Construction · completed</span>
-          <span><i style="background:repeating-linear-gradient(-45deg,#3a3f49 0 4px,#2a2e36 4px 8px)"></i>Work stoppage / no site access</span>
+          <span><i style="background:#d9a93a"></i>Construction · confirmed</span><span><i style="background:#e6cf86"></i>Construction · projected / tentative</span><span><i style="background:#8fd19e"></i>Construction · completed</span>
+          <span><i style="background:repeating-linear-gradient(-45deg,#2f2957 0 4px,#1e1847 4px 8px)"></i>Work stoppage / no site access</span>
           <span><i style="background:var(--blue)"></i>Production · scheduled</span><span><i style="background:var(--yellow-s)"></i>Production · tentative</span><span><i style="background:var(--green)"></i>Production · completed</span><span><i style="background:var(--red)"></i>Requires immediate coordination</span>
           <span>🔗 Construction milestone ↔ educational shoot</span></div></div>
       <div class="panel I" style="flex:1;min-height:0"><div class="ptitle" style="font-size:21px">This month<span class="cnt">${cN} site · ${pN} production</span></div>
         <div class="scroll">
           ${pairs.length ? pairs.map(([c, p, how]) => `<div class="linkitem" data-open="ev:${esc(p.id)}"><b style="color:var(--yellow)">${esc(c.title)}</b><br>🔗 <b style="color:var(--pro)">${esc(p.title)}</b><div style="color:var(--muted);font-size:15.5px">${esc(fmtRange(p.start, p.end))} · ${how === 'explicit' ? 'linked' : 'same day'} — coordinate site access &amp; crew</div></div>`).join('')
           : `<div class="empty" style="font-size:17px"><b style="font-size:15px">No milestone ↔ shoot links this month</b>Link a production event to a construction activity in <i>Edit data → Calendar</i>.</div>`}
-          ${stop.map((s) => `<div class="linkitem" data-open="ev:${esc(s.id)}" style="border-color:#555"><b>Site access limitation</b><br>${esc(s.title)}<div style="color:var(--muted);font-size:15.5px">${esc(fmtRange(s.start, s.end))}</div></div>`).join('')}
+          ${stop.map((s) => `<div class="linkitem" data-open="ev:${esc(s.id)}" style="border-color:#3d3571"><b>Site access limitation</b><br>${esc(s.title)}<div style="color:var(--muted);font-size:15.5px">${esc(fmtRange(s.start, s.end))}</div></div>`).join('')}
           ${!pN ? `<div class="empty" style="font-size:17px;margin-top:8px"><b style="font-size:15px">No production activities on record for ${esc(monthLabel(ym))}</b>Add confirmed or tentative shoots, meetings and events.</div>` : ''}
         </div>${pencil('calendar')}</div>
     </div>
@@ -955,7 +955,7 @@ function s10() {
   const risks = r.risks.filter(passBasis).filter((x) => passWs(x.area));
   const shown = risks.filter((x) => (UI.riskArea === 'All' || x.area === UI.riskArea) && (UI.riskStatus === 'all' || isOpen(x.status)));
   const decisions = r.decisions;
-  const color = { Construction: 'var(--con)', Production: 'var(--pro)', Integrated: '#ecebe6' };
+  const color = { Construction: 'var(--con)', Production: 'var(--pro)', Integrated: '#ecebf5' };
   return `${head(10, 'Risks, blockers & decisions required', 'What Needs Our <em>Attention?</em>')}
   <div class="sbody" style="gap:16px">
    <div class="rsum rise d1">${areas.map((a) => {
@@ -967,7 +967,7 @@ function s10() {
     <div class="panel rise d2"><div class="ptitle">${ICON.alert}Risk &amp; issue tracker
        <div class="fpills" style="margin-left:auto">${['All'].concat(areas).map((a) => `<button class="fpill ${UI.riskArea === a ? 'on' : ''}" data-rarea="${a}">${a}</button>`).join('')}<button class="fpill ${UI.riskStatus === 'open' ? 'on' : ''}" data-rstat="${UI.riskStatus === 'open' ? 'all' : 'open'}">${UI.riskStatus === 'open' ? 'Open only' : 'Incl. resolved'}</button></div></div>
       <div class="scroll">${shown.length ? `<table class="t"><tr><th></th><th>Issue</th><th>Impact</th><th>Owner</th><th>Required action</th><th>Target</th><th>Status</th></tr>
-        ${shown.map((x) => `<tr data-open="rk:${esc(x.id)}" style="cursor:pointer"><td class="strip"><i style="background:${color[x.area] || '#888'}"></i></td><td><div style="font-family:var(--f-cond);font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">${esc(x.area)} · ${esc(x.category || '')}</div><b>${esc(x.issue)}</b> ${srcTag(x.src)}</td><td>${val(x.impact, 'Impact')}</td><td>${val(x.owner, 'Assign')}</td><td>${val(x.action, 'Action')}</td><td style="white-space:nowrap">${x.target ? esc(fmtD(x.target, true)) : ph('Date')}</td><td><span class="sev ${cap(x.severity)}">${esc(cap(x.severity))}</span><div style="font-family:var(--f-cond);font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:4px">${esc(x.status || 'Open')}</div></td></tr>`).join('')}</table>`
+        ${shown.map((x) => `<tr data-open="rk:${esc(x.id)}" style="cursor:pointer"><td class="strip"><i style="background:${color[x.area] || '#75779b'}"></i></td><td><div style="font-family:var(--f-cond);font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">${esc(x.area)} · ${esc(x.category || '')}</div><b>${esc(x.issue)}</b> ${srcTag(x.src)}</td><td>${val(x.impact, 'Impact')}</td><td>${val(x.owner, 'Assign')}</td><td>${val(x.action, 'Action')}</td><td style="white-space:nowrap">${x.target ? esc(fmtD(x.target, true)) : ph('Date')}</td><td><span class="sev ${cap(x.severity)}">${esc(cap(x.severity))}</span><div style="font-family:var(--f-cond);font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:4px">${esc(x.status || 'Open')}</div></td></tr>`).join('')}</table>`
         : emptyBox('No risks in this view', ['Technical concerns · drawing & approval delays · procurement · site constraints · contractor coordination', 'Cast availability · script approval delays · location readiness · schedule conflicts · content revisions', 'Construction delays affecting educational shoots · missed opportunities · unresolved dependencies'])}</div>${pencil('risks')}</div>
     <div class="panel I rise d3"><div class="ptitle">${ICON.flag}Decisions required<span class="cnt">${decisions.filter((d) => isOpen(d.status)).length} open</span></div>
       <div style="font-size:17px;color:var(--muted);margin:-4px 0 10px">Only items that need client, director or management approval.</div>
@@ -1004,7 +1004,7 @@ function s11() {
    </div>
    <div class="rise d3" style="flex:none"><div class="kicker" style="margin-bottom:10px;color:#fff;font-size:24px"><span class="num">5</span>Top priorities for next month <span style="font-size:17px;color:var(--muted);letter-spacing:.08em">ranked by urgency · impact · dependencies</span></div>
     <div class="top5">${top.map((t, i) => t ? `<div class="t5 ${i === 0 ? 'n1' : ''}"><div class="rk">${i + 1}</div><div class="ws"><span class="wsdot ${(t.workstream || 'I')[0]}"></span>${esc(t.workstream || 'Integrated')}</div><h5><span class="rnum">${i + 1}</span>${esc(t.title)}</h5><p>${t.why ? esc(t.why) : ''}${t.owner ? `<br><b style="color:var(--text2)">Owner: ${esc(t.owner)}</b>` : ''}</p></div>`
-      : `<div class="t5" style="border-style:dashed"><div class="rk">${i + 1}</div><h5 style="color:#8c94a1"><span class="rnum" style="color:#5b6371">${i + 1}</span>[Priority ${i + 1}]</h5><p>Set by the PM in Edit data → Outlook.</p></div>`).join('')}</div></div>
+      : `<div class="t5" style="border-style:dashed"><div class="rk">${i + 1}</div><h5 style="color:#8688a7"><span class="rnum" style="color:#565876">${i + 1}</span>[Priority ${i + 1}]</h5><p>Set by the PM in Edit data → Outlook.</p></div>`).join('')}</div></div>
   </div>${foot(11)}`;
 }
 
@@ -1060,8 +1060,8 @@ function fitTitle(el) {
   const tt = $('.stitle', el);
   if (!tt) return;
   tt.style.fontSize = '';
-  let fs = 76;
-  while (tt.offsetHeight > 100 && fs > 48) { fs -= 4; tt.style.fontSize = fs + 'px'; }
+  let fs = parseFloat(getComputedStyle(tt).fontSize) || 88;
+  while (tt.offsetHeight > 104 && fs > 52) { fs -= 4; tt.style.fontSize = fs + 'px'; }
 }
 // Shrink the contents of a scrolling panel (to 80%, or its data-minzoom) until it fits; past that the panel scrolls.
 function fitBoxes(el) {
@@ -1147,7 +1147,7 @@ function openDetail(spec) {
     const e = r.production.episodes.find((x) => x.id === id); if (!e) return;
     const st = epStage(e);
     let grp = '';
-    const body = stepsFor(e).map((s) => { const v = (e.steps || {})[s.k] || ''; const g = grp !== s.grp ? `<div class="sg">${esc(STEP_GROUPS[s.grp])}</div>` : ''; grp = s.grp; return g + `<span>${esc(s.label)}</span><span style="color:${STEP_COLORS[v] && v ? STEP_COLORS[v] : '#8d95a3'};font-family:var(--f-cond);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:13px">${esc(STEP_VALS[v])}</span>`; }).join('');
+    const body = stepsFor(e).map((s) => { const v = (e.steps || {})[s.k] || ''; const g = grp !== s.grp ? `<div class="sg">${esc(STEP_GROUPS[s.grp])}</div>` : ''; grp = s.grp; return g + `<span>${esc(s.label)}</span><span style="color:${STEP_COLORS[v] && v ? STEP_COLORS[v] : '#888aa8'};font-family:var(--f-cond);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:13px">${esc(STEP_VALS[v])}</span>`; }).join('');
     openModal('Episode ' + pad(e.n) + ' · ' + (e.kind === 'standalone' ? 'Standalone episode' : '3:00 — 1:30 educational + 1:30 film'), esc(e.title), kv([
       ['Topic', esc(e.topic)], ['Linked construction scope', esc(e.scope || '—')], ['Stage', `<span class="chip" style="color:${STAGES[st].color}">${esc(STAGES[st].label)}</span>`],
       ['Target shoot window', (e.shootStart ? esc(fmtRange(e.shootStart, e.shootEnd)) : ph('Not set')) + ` <span class="basis Pending">Tracker: ${esc(e.trackerStatus || '—')}</span>`],
@@ -1300,7 +1300,7 @@ function drawerBody(tab) {
     const cols = STEPS;
     return `<div class="dsec"><h3>Episode pipeline</h3><p class="hint">Set each step per episode. Ep 1 &amp; 24 are standalone (one shoot step). Ep 2–23 are 3:00 episodes: a 1:30 educational segment and a 1:30 film / story segment, each with its own shoot step. "Not reported" (blank) is shown as grey — nothing is assumed.</p>
       <div style="overflow:auto"><table class="eptable"><tr><th>Ep</th>${cols.map((s) => `<th title="${esc(s.label)}">${esc(s.label.replace('Educational content validation', 'Edu valid.').replace('Storyboard & scene preparation', 'Storyb.').replace('Cast availability confirmed', 'Cast').replace('Location confirmed', 'Location').replace('Educational segment shot (1:30)', 'Shot edu').replace('Film / story segment shot (1:30)', 'Shot film').replace('Standalone episode shot', 'Shot (std)').replace('Script development', 'Script').replace('Script approval', 'Approval').replace('Content delivered', 'Delivered').replace('Final approval', 'Final'))}</th>`).join('')}</tr>
-      ${eps.map(([e, i]) => `<tr><td title="${esc(e.title)}">${pad(e.n)} ${esc(e.title.slice(0, 14))}</td>${cols.map((s) => { if (s.only && s.only !== e.kind) return '<td style="color:#444">—</td>'; const v = (e.steps || {})[s.k] || ''; return `<td><select class="v-${v}" data-path="production.episodes.${i}.steps.${s.k}">${Object.entries(STEP_VALS).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>`; }).join('')}</tr>`).join('')}
+      ${eps.map(([e, i]) => `<tr><td title="${esc(e.title)}">${pad(e.n)} ${esc(e.title.slice(0, 14))}</td>${cols.map((s) => { if (s.only && s.only !== e.kind) return '<td style="color:#312b5b">—</td>'; const v = (e.steps || {})[s.k] || ''; return `<td><select class="v-${v}" data-path="production.episodes.${i}.steps.${s.k}">${Object.entries(STEP_VALS).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>`; }).join('')}</tr>`).join('')}
       </table></div></div>
       <div class="dsec"><h3>Episode details</h3><p class="hint">Titles, topics and shoot windows come from the Master Tracker baseline. Update them here when the tracker changes.</p>
       ${eps.map(([e, i]) => `<div class="item"><div class="ibar"><span class="n">EP ${pad(e.n)} · ${e.kind === 'standalone' ? 'STANDALONE' : 'EDU + FILM'}${e.src ? ' · <span class="src">Tracker baseline</span>' : ''}</span></div><div class="frow" style="--cols:3">
@@ -1439,7 +1439,7 @@ function renderFilters() {
     <div class="fnote">Basis: <b>Actual</b> = happened · <b>Confirmed</b> = committed date · <b>Projected</b> = planned per schedule · <b>Tentative</b> = not yet confirmed · <b>Pending</b> = awaiting input. Workstream focus dims the other workstream's panels and filters alerts and risks.</div>`;
 }
 function renderSorter() {
-  $('#sorter .sgrid').innerHTML = SLIDES.map((s, i) => `<button data-goto="${i}" class="${i === UI.slide ? 'on' : ''}"><b>${pad(i + 1)}</b><span>${esc(s.title)}</span><small><span class="wsdot ${s.ws === 'O' ? '' : s.ws}" style="${s.ws === 'O' ? 'background:#ecebe6' : ''}"></span>${esc({ O: 'Overview', C: 'Construction', P: 'Production', I: 'Integrated' }[s.ws])}</small></button>`).join('');
+  $('#sorter .sgrid').innerHTML = SLIDES.map((s, i) => `<button data-goto="${i}" class="${i === UI.slide ? 'on' : ''}"><b>${pad(i + 1)}</b><span>${esc(s.title)}</span><small><span class="wsdot ${s.ws === 'O' ? '' : s.ws}" style="${s.ws === 'O' ? 'background:#ecebf5' : ''}"></span>${esc({ O: 'Overview', C: 'Construction', P: 'Production', I: 'Integrated' }[s.ws])}</small></button>`).join('');
 }
 
 /* ------------------------------------------------------------------ */
