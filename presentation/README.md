@@ -1,0 +1,91 @@
+# CONVENGERS BAHAY BUILD — Integrated Monthly Project & Production Alignment deck
+
+An interactive, single-file presentation the Project Manager uses every month with the client, stakeholders, director, construction team, production team and cast.
+
+**Open:** `presentation/dist/convengers-monthly-alignment.html` in any modern browser. No install and no server needed.
+
+This file sits outside `public/` on purpose. It holds project data, so the website never serves it (see `archive/README.md`).
+
+## The 12 slides
+
+| # | Slide | Workstream |
+|---|---|---|
+| 01 | Cover | — |
+| 02 | The Bigger Picture: executive overview, overall project health, executive summary | Overview |
+| 03 | One Project. Two Workstreams.: management framework, PM as central coordination | Overview |
+| 04 | Building Progress Report: accomplishments, ongoing, pending, milestone tracker, concerns | Construction |
+| 05 | What's Next in Construction?: Week 1–4 look-ahead, milestone countdown, shoot-affecting activities | Construction |
+| 06 | Behind the Scenes of Convengers: development, preparation, execution, post-production, episode tracker | Production |
+| 07 | Upcoming Shoots & Production Activities: production calendar and upcoming events | Production |
+| 08 | Where Construction Meets Production: time-sensitive content, non-time-sensitive content, alerts | Integrated |
+| 09 | One Shared Project Calendar: construction and production layers, with milestone ↔ shoot links | Integrated |
+| 10 | What Needs Our Attention?: risk and issue tracker, decisions required | Integrated |
+| 11 | The Road Ahead: construction and production priorities, Top 5 | Overview |
+| 12 | Building Together. Creating Together.: closing and alignment | — |
+
+Episode structure is fixed:
+
+* Episodes 1 and 24 are standalone.
+* Episodes 2–23 run 3:00 each: a 1:30 educational segment and a 1:30 film/story segment. Each segment has its own shoot status.
+
+## Controls
+
+| Key / button | Action |
+|---|---|
+| ← → / Space / PageUp / PageDown | Previous / next slide (swiping works on touch screens) |
+| Top navigation | Jump to Monthly Overview, Construction, Production, Integrated Coordination or Next Month Outlook. A **↩ Back** chip returns you to where you were. |
+| **P** / Present | Presentation mode: the toolbars hide and come back when the mouse nears the top or bottom edge |
+| **F** | Full screen |
+| **G** | Slide overview |
+| **E** / Edit data | Data editor (one tab per section; the pencil on any panel opens its tab) |
+| Filters | Reporting month, workstream focus, basis filter, baseline tags on/off |
+
+Click any calendar day, event, episode tile, milestone, alert, risk or decision for its details.
+
+## Monthly workflow
+
+1. **Edit data → Project info.** Set the presentation date. It also serves as the "as of" date for countdowns and automatic alerts.
+2. **Fill in each tab.** Overview & health, Construction A–C, Milestones, Concerns, Look-ahead, Production, Episodes, Calendar, Integration, Alerts, Risks, Decisions, Outlook, Closing.
+3. **Save the record.** Click **History & files → Download updated deck**. The downloaded HTML contains the presentation plus every month's data. Keep it, or share it, as that month's record.
+4. **Start the next report.** Use **History & files → Start a new reporting month**.
+   * Carried forward: milestones, episodes, the calendar, ongoing and pending items, open concerns, risks, alerts and decisions.
+   * Started empty: accomplishments, summaries, the look-ahead, the outlook, the Top 5 and the closing.
+   * Earlier months stay in the history, and you can reopen them from the month selector.
+
+Edits also auto-save in the browser (`localStorage`). Two other ways to move data:
+
+* **Export / Import data (.json)** moves data between computers.
+* When the deck is opened as a shared Claude artifact, **Save to the shared deck** publishes a new version for everyone who has access.
+
+## Data rules built into the deck
+
+* **Progress is never estimated.** The overview shows a progress percentage only when the PM enters the actual figure.
+* **Every item carries a basis:** **Actual**, **Confirmed**, **Projected**, **Tentative** or **Pending**. Filters can hide any basis.
+* **Empty sections show placeholders**, never invented content.
+* **Cast availability starts as "not confirmed"** and stays that way until someone ticks it.
+* **Decisions are never pre-filled.**
+* **AUTO alerts are derived only from dates already in the deck:**
+  * milestones that are approaching, or whose date has passed without an update
+  * educational shoots that depend on site progress
+  * shoot dates that passed without a recorded completion
+  * unconfirmed cast
+  * work stoppages
+  * key site events with no educational coverage linked
+* **Baseline data is tagged.** The November 2026 report starts from the Master Project Tracker snapshot of Nov 9, 2026 (`src/db/seedData.ts`): milestones, December look-ahead dates, episodes 1–24 and their target shoot windows, and episode remarks.
+  * Each imported item is tagged **Tracker baseline** until the PM marks it **✓ Verified**.
+  * **History & files → Reset this month to the tracker baseline** restores it.
+
+## Editing the deck itself
+
+| File | Contents |
+|---|---|
+| `src/deck.html` | Page shell and all styles (design tokens at the top) |
+| `src/deck.js` | Data model, slide renderers, calendars, alerts, editor, history, save/load |
+| `src/baseline.json` | Tracker baseline used for a fresh deck |
+| `src/img/` | Official Convengers emblem and wordmark, plus Bahay Build house illustrations from `public/assets/journey/`, with backgrounds removed |
+
+Rebuild after any change:
+
+```bash
+node presentation/build.mjs
+```
