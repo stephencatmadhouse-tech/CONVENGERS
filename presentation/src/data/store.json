@@ -8,11 +8,11 @@
     "period": "November 1 – 30, 2026",
     "presentationDate": "",
     "preparedBy": "Project Manager",
-    "note": "Monthly Project Report Nov 2026 · Weekly Accomplishment Reports Nov 2–8, 9–15, 16–22, 23–29 (latest, Dec 4) · PM update Dec 4: Ep 06–08 rescheduled"
+    "note": "Monthly Project Report Nov 2026 · Weekly Accomplishment Reports Nov 2–8, 9–15, 16–22, 23–29 (latest, Dec 4) · PM update Dec 4: Ep 06–08 rescheduled, not yet confirmed"
    },
    "overall": {
     "health": "yellow",
-    "summary": "As of November 29, overall physical accomplishment is 5.8% against 8.0% planned (−2.2 points, SPI 0.72) and the project is rated At Risk. Ground Floor foundation and tie-beam works are complete, and Episodes 1–5 were shot November 14–16; Episodes 6–8 move to January 23–25, 2027. Eleven Second Floor structural activities due November 20–28 are recorded as delayed; the April 30, 2027 completion forecast is unchanged."
+    "summary": "As of November 29, overall physical accomplishment is 5.8% against 8.0% planned (−2.2 points, SPI 0.72) and the project is rated At Risk. Ground Floor foundation and tie-beam works are complete, and Episodes 1–5 were shot November 14–16; Episodes 6–8 are rescheduled to January 23–25, 2027, not yet confirmed. Eleven Second Floor structural activities due November 20–28 are recorded as delayed; the April 30, 2027 completion forecast is unchanged."
    },
    "construction": {
     "status": "yellow",
@@ -562,7 +562,7 @@
    },
    "production": {
     "status": "none",
-    "summary": "Episodes 1–5 were shot Nov 14–16. Episodes 6, 7 and 8 have been rescheduled to Jan 23–25, 2027, so no shoots are planned in December. Episodes 9–24 are planned Jan 23 – Apr 30, 2027.",
+    "summary": "Episodes 1–5 were shot Nov 14–16. Episodes 6, 7 and 8 have been rescheduled to Jan 23–25, 2027 (not yet confirmed), so no shoots are planned in December. Episodes 9–24 are planned Jan 23 – Apr 30, 2027.",
     "prep": [
      {
       "id": "pp1",
@@ -776,7 +776,7 @@
       ],
       "remark": "Finalize confirmation schedule of concrete pouring with GTstone Engr. Sandree",
       "steps": {},
-      "note": "Rescheduled to Jan 23–25, 2027 (PM update, Dec 4, 2026). Earlier windows: Nov 13 → Dec 4–7."
+      "note": "Rescheduled to Jan 23–25, 2027, not yet confirmed (PM update, Dec 4, 2026). Earlier windows: Nov 13 → Dec 4–7."
      },
      {
       "id": "ep7",
@@ -796,7 +796,7 @@
       ],
       "remark": "Finalize confirmation schedule of concrete pouring with GTstone Engr. Sandree",
       "steps": {},
-      "note": "Rescheduled to Jan 23–25, 2027 (PM update, Dec 4, 2026). Earlier windows: Nov 13 → Dec 5–6."
+      "note": "Rescheduled to Jan 23–25, 2027, not yet confirmed (PM update, Dec 4, 2026). Earlier windows: Nov 13 → Dec 5–6."
      },
      {
       "id": "ep8",
@@ -823,7 +823,7 @@
       ],
       "remark": "Finalize shoot/set location and confirmation on updated schedule from construction",
       "steps": {},
-      "note": "Rescheduled to Jan 23–25, 2027 (PM update, Dec 4, 2026). Earlier windows: Nov 18–28 → Nov 25 – Dec 4."
+      "note": "Rescheduled to Jan 23–25, 2027, not yet confirmed (PM update, Dec 4, 2026). Earlier windows: Nov 18–28 → Nov 25 – Dec 4."
      },
      {
       "id": "ep9",
@@ -1785,15 +1785,15 @@
      "title": "Ep 6, Ep 7, Ep 8 shoot",
      "start": "2027-01-23",
      "end": "2027-01-25",
-     "status": "scheduled",
-     "basis": "Confirmed",
+     "status": "tentative",
+     "basis": "Tentative",
      "owner": "Direk Jefferd",
      "episode": "6,7,8",
      "cast": "Ar. Dax, Ar. Sean, Construction crew, Dom / Challenger, Gila, Ina, Inigo, JM, MJ, Mark, Paola, Supplier / Delivery Personnel",
      "castConfirmed": false,
      "location": "Tagaytay site / Tagaytay city",
      "crew": "",
-     "notes": "Rescheduled to Jan 23–25, 2027 (PM update, Dec 4, 2026). Earlier windows: Ep 6 Dec 4–7, Ep 7 Dec 5–6, Ep 8 Nov 25 – Dec 4. Cast availability still to be confirmed.",
+     "notes": "Rescheduled to Jan 23–25, 2027, not yet confirmed (PM update, Dec 4, 2026). Earlier windows: Ep 6 Dec 4–7, Ep 7 Dec 5–6, Ep 8 Nov 25 – Dec 4. Cast availability still to be confirmed.",
      "link": "",
      "resched": true
     },
@@ -2607,11 +2607,11 @@
    "decisions": [
     {
      "id": "dc1",
-     "decision": "Shoot dates for Ep 06, Ep 07 and Ep 08",
+     "decision": "Confirm the rescheduled Ep 06–08 shoot (Jan 23–25, 2027)",
      "from": "Director",
-     "needBy": "2026-12-04",
-     "status": "Decided",
-     "context": "Rescheduled to Jan 23–25, 2027 (PM update, Dec 4). Previously Ep 06 Dec 4–7, Ep 07 Dec 5–6, Ep 08 Nov 25 – Dec 4."
+     "needBy": "",
+     "status": "Awaiting decision",
+     "context": "Rescheduled from Ep 06 Dec 4–7, Ep 07 Dec 5–6 and Ep 08 Nov 25 – Dec 4 (PM update, Dec 4); not yet confirmed. Cast availability and site coverage are also open."
     },
     {
      "id": "dc3",
@@ -2668,11 +2668,11 @@
     "production": [
      {
       "id": "op1",
-      "text": "Ep 06–08 rescheduled to Jan 23–25, 2027 — prepare cast, location and site coverage",
+      "text": "Ep 06–08 rescheduled to Jan 23–25, 2027 — confirm the dates, then cast, location and site coverage",
       "cat": "Shooting schedule",
       "date": "2027-01-23",
       "owner": "Direk Jefferd",
-      "basis": "Confirmed"
+      "basis": "Tentative"
      },
      {
       "id": "op3",
@@ -2709,10 +2709,10 @@
      },
      {
       "id": "t2",
-      "title": "Prepare the Ep 06–08 shoot (Jan 23–25): cast and site coverage",
+      "title": "Confirm the rescheduled Ep 06–08 shoot (Jan 23–25): dates, cast and site coverage",
       "workstream": "Integrated",
       "owner": "Direk Jefferd / Engr. Sandree",
-      "why": "Cast is not confirmed, and each educational segment needs its site condition agreed with construction."
+      "why": "Dates are not yet confirmed, cast is not confirmed, and each educational segment needs its site condition agreed with construction."
      },
      {
       "id": "t4",
@@ -2760,7 +2760,7 @@
      },
      {
       "id": "cx2",
-      "text": "Confirm cast availability for Ep 06–08, Jan 23–25 (Direk Jefferd)"
+      "text": "Confirm the Ep 06–08 shoot dates (Jan 23–25) and cast availability (Direk Jefferd)"
      },
      {
       "id": "cx3",
@@ -2775,5 +2775,5 @@
    }
   }
  },
- "updatedAt": "2026-12-04T09:00:00.000Z"
+ "updatedAt": "2026-12-04T09:30:00.000Z"
 }
