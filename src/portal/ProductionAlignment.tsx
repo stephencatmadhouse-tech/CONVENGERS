@@ -157,7 +157,7 @@ export const ProductionAlignment: React.FC<{ data: PortalProduction; actions?: P
     );
 
   return (
-    <div className={`pa ${compact ? 'compact' : ''}`}>
+    <div className={`pa ${compact ? 'compact' : ''} ${data.availabilityHidden ? 'pa-public' : ''}`}>
       <Header data={data} track={track} publishedNote={publishedNote} onPresent={() => setPresent(true)} onPrint={() => printMonthlySummary(data, planMonth)} />
 
       <nav className="pa-jump" aria-label="Dashboard sections">
@@ -301,7 +301,7 @@ const Kpis: React.FC<{ data: PortalProduction; k: ReturnType<typeof kpis> }> = (
           <li>
             <Circle size={13} aria-hidden /> <b>{k.awaitingDirector}</b> awaiting director approval
           </li>
-          <li>
+          <li className="pa-av-only">
             <Circle size={13} aria-hidden /> <b>{k.awaitingCast}</b> awaiting character availability
           </li>
           <li>
@@ -1080,7 +1080,7 @@ const CastSection: React.FC<{ data: PortalProduction; onOpen: (id: string) => vo
                 <span>
                   <b>{p.episodes.length}</b> episode{p.episodes.length === 1 ? '' : 's'}
                 </span>
-                <span className={`pc-st ${AVAIL_TONE[p.availability]}`}>{p.availability}</span>
+                <span className={`pc-st pa-av-only ${AVAIL_TONE[p.availability]}`}>{p.availability}</span>
               </div>
               <p className="pa-person-n">{p.upcoming[0] ? `Next filming: ${when(p.upcoming[0].when)} (${p.upcoming[0].code})` : 'No upcoming filming dates'}</p>
               <div className="pa-person-a">
@@ -1123,8 +1123,8 @@ const CastSection: React.FC<{ data: PortalProduction; onOpen: (id: string) => vo
                   <th>Character</th>
                   <th>Episode</th>
                   <th>Target shoot</th>
-                  <th>Availability</th>
-                  <th>Status</th>
+                  <th className="pa-av-only">Availability</th>
+                  <th className="pa-av-only">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -1145,10 +1145,10 @@ const CastSection: React.FC<{ data: PortalProduction; onOpen: (id: string) => vo
                       {when(r.when)}
                       {r.whenKind && <span className="pc-dim"> · {KIND_LABEL[r.whenKind]}</span>}
                     </td>
-                    <td>
+                    <td className="pa-av-only">
                       <span className={`pc-st ${AVAIL_TONE[r.availability]}`}>{r.availability}</span>
                     </td>
-                    <td>{r.status}</td>
+                    <td className="pa-av-only">{r.status}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1165,7 +1165,7 @@ const CastSection: React.FC<{ data: PortalProduction; onOpen: (id: string) => vo
                 </button>
                 <span className="pc-dim">{when(r.when)}</span>
                 <span>
-                  <span className={`pc-st ${AVAIL_TONE[r.availability]}`}>{r.availability}</span> {r.status}
+                  <span className="pa-av-only"><span className={`pc-st ${AVAIL_TONE[r.availability]}`}>{r.availability}</span> {r.status}</span>
                 </span>
               </li>
             ))}
@@ -1228,7 +1228,7 @@ const TeamSection: React.FC<{ data: PortalProduction; onOpen: (id: string) => vo
                   <span className="pa-people-s">
                     {people.slice(0, 8).map((p) => (
                       <span key={p.role + p.name} className={p.confirmed ? 'ok' : ''} title={`${p.role}${p.confirmed ? ' · confirmed' : ' · to confirm'}`}>
-                        {p.confirmed ? <CheckCircle2 size={11} aria-hidden /> : <Circle size={11} aria-hidden />} {p.name}
+                        <span className="pa-av-only">{p.confirmed ? <CheckCircle2 size={11} aria-hidden /> : <Circle size={11} aria-hidden />}</span> {p.name}
                       </span>
                     ))}
                     {people.length > 8 && <span>+{people.length - 8}</span>}
@@ -1240,7 +1240,7 @@ const TeamSection: React.FC<{ data: PortalProduction; onOpen: (id: string) => vo
             <p className="pc-dim">No shoots in the next 30 days.</p>
           )}
         </article>
-        <article>
+        <article className="pa-av-only">
           <h3>
             <span>2</span> Who still needs to confirm?
           </h3>
@@ -1443,7 +1443,7 @@ const MonthlySection: React.FC<{ data: PortalProduction; months: string[]; month
             <span>
               <b>{p.characters.length}</b> characters
             </span>
-            <span>
+            <span className="pa-av-only">
               <b>{p.pendingAvailability}</b> pending confirmations
             </span>
           </div>
@@ -1657,7 +1657,7 @@ export const EpisodePanel: React.FC<{ e: PPEpisode; data: PortalProduction; onCl
                       <b>{c.name}</b>
                       <span className="pc-dim">{c.role || 'Role: ' + AWAITING}</span>
                     </span>
-                    <span className={`pc-st ${AVAIL_TONE[c.availability]}`}>{c.availability}</span>
+                    <span className={`pc-st pa-av-only ${AVAIL_TONE[c.availability]}`}>{c.availability}</span>
                   </li>
                 ))}
               </ul>
@@ -1674,7 +1674,7 @@ export const EpisodePanel: React.FC<{ e: PPEpisode; data: PortalProduction; onCl
                   <b>{e.director || AWAITING}</b>
                   <span className="pc-dim">Director</span>
                 </span>
-                <span className={`pc-st ${e.directorConfirmed ? 'good' : 'warn'}`}>{e.directorConfirmed ? 'Confirmed' : 'For confirmation'}</span>
+                <span className={`pc-st pa-av-only ${e.directorConfirmed ? 'good' : 'warn'}`}>{e.directorConfirmed ? 'Confirmed' : 'For confirmation'}</span>
               </li>
               {e.team.map((t) => (
                 <li key={t.role}>
@@ -1683,7 +1683,7 @@ export const EpisodePanel: React.FC<{ e: PPEpisode; data: PortalProduction; onCl
                     <b>{t.name || (t.required ? 'For assignment' : '—')}</b>
                     <span className="pc-dim">{t.label}</span>
                   </span>
-                  {t.name && <span className={`pc-st ${t.confirmed ? 'good' : 'warn'}`}>{t.confirmed ? 'Confirmed' : 'For confirmation'}</span>}
+                  {t.name && <span className={`pc-st pa-av-only ${t.confirmed ? 'good' : 'warn'}`}>{t.confirmed ? 'Confirmed' : 'For confirmation'}</span>}
                 </li>
               ))}
             </ul>
@@ -1834,7 +1834,7 @@ const PresentationMode: React.FC<{ data: PortalProduction; months: string[]; sta
           <span>
             characters required
             <br />
-            {p.pendingAvailability} confirmations pending
+            <span className="pa-av-only">{p.pendingAvailability} confirmations pending</span>
           </span>
         </div>
       </div>
@@ -1965,7 +1965,7 @@ export function monthlySummaryHtml(data: PortalProduction, key: string, logoUrl 
   if (open.length) hl.push(open.length === p.time.length ? `All ${plural(open.length, 'shoot')} depend on construction progress.` : `${p.time.length} depend on construction progress; ${p.flexible.length} can be filmed independently (studio or indoor).`);
   if (p.construction.length) hl.push(`${plural(p.construction.length, 'construction milestone')} to anticipate${p.construction[0] ? `, starting with <b>${esc(p.construction[0].name)}</b> (${esc(fmtRange(p.construction[0].start, p.construction[0].finish))})` : ''}.`);
   hl.push(`${plural(p.ready.length, 'episode')} ready for filming; <b>${plural(p.reschedule.length, 'episode')} need${p.reschedule.length === 1 ? 's' : ''} a schedule adjustment</b>.`);
-  if (p.characters.length) hl.push(`${plural(p.characters.length, 'character')} required; ${plural(p.pendingAvailability, 'availability confirmation')} pending.`);
+  if (p.characters.length) hl.push(`${plural(p.characters.length, 'character')} required${data.availabilityHidden ? '' : `; ${plural(p.pendingAvailability, 'availability confirmation')} pending`}.`);
   hl.push(conflictsT.length ? `<b>${plural(conflictsT.length, 'talent conflict')}</b> to resolve.` : 'No talent conflicts.');
 
   const tile = (v: number | string, label: string, sub: string, tone = '') => `<div class="tile ${tone}"><b>${v}</b><span>${label}</span><small>${sub}</small></div>`;
@@ -2079,7 +2079,7 @@ ${tile(p.shoots.length, 'Shoots', `${p.confirmed.length} confirmed · ${p.pendin
 ${tile(p.time.length, 'Time-sensitive', `${p.flexible.length} flexible`)}
 ${tile(p.ready.length, 'Ready', 'for filming', p.ready.length ? 'good' : '')}
 ${tile(p.reschedule.length, 'Reschedule', 'need adjustment', p.reschedule.length ? 'warn' : '')}
-${tile(p.characters.length, 'Characters', `${p.pendingAvailability} confirmations pending`, p.pendingAvailability ? 'warn' : '')}
+${tile(p.characters.length, 'Characters', data.availabilityHidden ? 'required this month' : `${p.pendingAvailability} confirmations pending`, !data.availabilityHidden && p.pendingAvailability ? 'warn' : '')}
 ${tile(conflictsT.length, 'Conflicts', 'talent double-booked', conflictsT.length ? 'bad' : 'good')}
 </div>
 
@@ -2119,7 +2119,7 @@ ${ul(
 
 <div class="keep">
 <h2>Character involvement</h2>
-${p.characters.length ? `<div class="chars">${p.characters.map((c) => `<div class="ch"><span><b>${esc(c.name)}</b>${actorOf(c.name) ? ` <span class="dim">· ${esc(actorOf(c.name)!)}</span>` : ''}</span><span class="nowrap">${c.days} day${c.days === 1 ? '' : 's'}${c.pending ? ` · <span class="warn">${c.pending} pending</span>` : ''}</span></div>`).join('')}</div>` : '<p class="dim">No characters required this month.</p>'}
+${p.characters.length ? `<div class="chars">${p.characters.map((c) => `<div class="ch"><span><b>${esc(c.name)}</b>${actorOf(c.name) ? ` <span class="dim">· ${esc(actorOf(c.name)!)}</span>` : ''}</span><span class="nowrap">${c.days} day${c.days === 1 ? '' : 's'}${c.pending && !data.availabilityHidden ? ` · <span class="warn">${c.pending} pending</span>` : ''}</span></div>`).join('')}</div>` : '<p class="dim">No characters required this month.</p>'}
 </div>
 
 </td></tr></tbody></table>
@@ -2151,26 +2151,8 @@ export const ProductionAlignmentPage: React.FC<{
 }> = ({ audience, fullItems, onLogin, compact }) => {
   const signedIn = audience === 'external' || audience === 'internal';
   const own = useStore(productionPortalStore, signedIn && !fullItems);
+  void onLogin;
   const rec = (fullItems || own.items).filter((r) => r.kind === 'production').sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
-  if (!signedIn)
-    return (
-      <div className="pa">
-        <section className="pa-card pa-locked">
-          <h1 className="pa-title">CONVENGERS PRODUCTION ALIGNMENT</h1>
-          <p className="pa-sub">Connecting Construction Milestones, Educational Content, and Production Schedules.</p>
-          <p>
-            {audience === 'pending'
-              ? 'Your account is awaiting approval. The production schedule becomes available once an administrator approves your access.'
-              : 'The production schedule — episodes, cast and crew assignments — is available to signed-in project stakeholders, directors and production personnel.'}
-          </p>
-          {audience === 'guest' && onLogin && (
-            <button type="button" className="pa-btn primary" onClick={onLogin}>
-              Sign in
-            </button>
-          )}
-        </section>
-      </div>
-    );
   if (!rec)
     return (
       <div className="pa">

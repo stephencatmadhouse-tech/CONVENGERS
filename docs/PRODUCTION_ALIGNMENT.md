@@ -102,17 +102,15 @@ Nothing is invented. A missing value is shown as **"Awaiting Information"**. Cha
 
 | Who | Access |
 |---|---|
-| Directors, project managers, administrators | Everything: confirm dates, review construction changes, publish |
+| Directors, project managers, administrators | Everything: confirm dates, review construction changes |
 | Production team and other staff | Plan and propose |
 | Internal viewers | Read only |
-| Signed-in clients, stakeholders, owners and executives | The published copy in the client portal |
-| The public (not signed in) | Nothing. The page asks them to sign in, because it contains people's names and availability. |
+| **Everyone on the client portal**, signed in or not | The published copy. Episodes, schedules, characters, crew names, progress and alerts are shown. **Actor availability answers and crew confirmations are left out.** The internal app keeps them, and each actor still sees their own answers. |
 
-**Publishing:**
-* A manager clicks **Publish to client portal** on the Dashboard tab. This writes `portal/PRODUCTION-ALIGNMENT`, kind `production`.
-* While it is published, the copy updates automatically whenever records change, as long as any manager has the app open.
-* The client copy leaves out editor names and internal remarks.
-* **Unpublish** withdraws it.
+**Publishing is automatic.**
+* While a director, manager or administrator has the internal app open, the client copy (`portal/PRODUCTION-ALIGNMENT`, kind `production`) is created if it is missing and kept in step with the records.
+* No button is needed. *Update now* forces an immediate refresh.
+* The client copy leaves out editor names, internal remarks and notes.
 
 Production advisories also appear in the internal **notification center** for directors, managers and the production team.
 
@@ -120,7 +118,7 @@ Production advisories also appear in the internal **notification center** for di
 
 **Publish the updated `firestore.rules`.** They add:
 * the `episodeProduction` collection, where staff plan and managers approve;
-* the `production` portal kind, readable by signed-in portal users only.
+* the `production` portal kind, publicly readable.
 
 ## Tests
 

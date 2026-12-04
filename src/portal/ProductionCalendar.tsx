@@ -62,7 +62,7 @@ function useProductionRecord(signedIn: boolean, fullItems?: PortalRecord[]): { r
 export const CalendarPage: React.FC<{ events: PortalRecord[]; user: User; fullItems?: PortalRecord[]; onLogin?: () => void }> = ({ events, user, fullItems, onLogin }) => {
   const audience = audienceOf(user);
   const signedIn = audience === 'external' || audience === 'internal';
-  const { rec } = useProductionRecord(signedIn, fullItems);
+  const { rec } = useProductionRecord(true, fullItems);
   const isTalent = user.role === 'talent' && audience === 'external' && !!user.email;
   const stores = useMemo(() => (isTalent ? talentStores(user.email) : null), [isTalent, user.email]);
   const myChars = useStore((stores ? stores.characters : availabilityStore) as any, !!stores);
@@ -70,9 +70,15 @@ export const CalendarPage: React.FC<{ events: PortalRecord[]; user: User; fullIt
   const pub = useMemo(() => publicEvents(events), [events]);
   const prod = rec?.content as PortalProduction | undefined;
   // signed in: the published production copy (fall back to published events until it exists)
-  const data: PortalProduction = prod?.calendar ? prod : prod ? { ...prod, calendar: { events: pub, cast: [], responses: [], reminderDays: [7, 3, 1, 0] } } : guestProduction(pub);
+  // the published event copies carry the "added / rescheduled / cancelled" indicators: merge them in
+  const pubById = new Map(pub.map((e) => [e.id, e]));
+  const data: PortalProduction = prod?.calendar
+    ? { ...prod, calendar: { ...prod.calendar, events: prod.calendar.events.map((ev) => (pubById.get(ev.id)?.update ? { ...ev, update: pubById.get(ev.id)!.update } : ev)) } }
+    : prod
+      ? { ...prod, calendar: { events: pub, cast: [], responses: [], reminderDays: [7, 3, 1, 0] } }
+      : guestProduction(pub);
   const viewer: CCViewer = {
-    mode: signedIn ? 'portal' : 'guest',
+    mode: signedIn || prod?.calendar ? 'portal' : 'guest',
     ...(isTalent
       ? {
           myCharacters: (myChars.items as any[]).map((c) => ({ id: c.id, name: c.name, ...(c.actor ? { actor: c.actor } : {}) })),
@@ -116,7 +122,7 @@ export const CalendarPage: React.FC<{ events: PortalRecord[]; user: User; fullIt
         signInHint={
           !signedIn ? (
             <div className="cc-card cc-hint">
-              <b>Production team, cast and stakeholders:</b> sign in to see episode shoots, characters, your own schedule and availability requests.
+              <b>Cast members:</b> sign in to see your own schedule and confirm your availability.
               {onLogin && audience === 'guest' && (
                 <button type="button" className="cc-btn sm primary" onClick={onLogin}>
                   Sign in

@@ -161,6 +161,8 @@ export interface CCPerson {
   actor?: string;
   role?: string;
   status: TalentStatus;
+  /** Public copy: availability not published (the status is not meaningful). */
+  hidden?: boolean;
   note?: string;
   request?: { start?: string; end?: string };
 }
@@ -227,6 +229,7 @@ export function calendarItems(p: PortalProduction): CCItem[] {
   const castById = new Map([...cal.cast, ...p.characters].map((c) => [c.id, c]));
   const resp = new Map(cal.responses.map((r) => [r.id, r]));
   const ms = new Map(p.milestones.map((m) => [m.id, m]));
+  const hide = !!p.availabilityHidden;
   const out: CCItem[] = [];
 
   // 1. episode shoots (only dates set by the production team — never a projected construction date)
@@ -240,6 +243,7 @@ export function calendarItems(p: PortalProduction): CCItem[] {
       ...(c.actor ? { actor: c.actor } : {}),
       ...(c.role ? { role: c.role } : {}),
       status: talentStatus(c.availability, !!e.confirmed),
+      ...(hide ? { hidden: true } : {}),
       ...(c.response?.note ? { note: c.response.note } : {}),
       ...(c.response?.status === 'Adjustment requested' ? { request: { start: c.response.start, end: c.response.end } } : {}),
     }));
@@ -268,7 +272,7 @@ export function calendarItems(p: PortalProduction): CCItem[] {
       status: st.label,
       tone: st.tone,
       confirmed,
-      pending: e.status !== 'Completed' && (!e.confirmed || people.some((x) => x.status === 'PENDING CONFIRMATION' || x.status === 'UNAVAILABLE') || e.status === 'For Review'),
+      pending: e.status !== 'Completed' && (!e.confirmed || (!hide && people.some((x) => x.status === 'PENDING CONFIRMATION' || x.status === 'UNAVAILABLE')) || e.status === 'For Review'),
       timeSensitive: e.classification === 'time',
       constructionRef: e.milestoneIds.map((id) => ms.get(id)?.name).filter(Boolean) as string[],
       history: e.history.map((h) => ({ at: h.at, ...(h.by ? { by: h.by } : {}), action: h.action, from: h.from, to: h.to })),
@@ -319,6 +323,7 @@ export function calendarItems(p: PortalProduction): CCItem[] {
           name: c.name,
           ...(c.actor ? { actor: c.actor } : {}),
           status: talentStatus(a as any, confirmed),
+          ...(hide ? { hidden: true } : {}),
           ...(r?.note ? { note: r.note } : {}),
           ...(r?.status === 'Adjustment requested' ? { request: { start: r.start, end: r.end } } : {}),
         } as CCPerson;
@@ -355,7 +360,7 @@ export function calendarItems(p: PortalProduction): CCItem[] {
       pending:
         ev.status !== 'Completed' &&
         ev.status !== 'Cancelled' &&
-        (!!ev.proposed || ev.status === 'Scheduled' || ev.status === 'Rescheduled' || ev.status === 'Postponed' || people.some((x) => x.status === 'PENDING CONFIRMATION' || x.status === 'UNAVAILABLE')) &&
+        (!!ev.proposed || ev.status === 'Scheduled' || ev.status === 'Rescheduled' || ev.status === 'Postponed' || (!hide && people.some((x) => x.status === 'PENDING CONFIRMATION' || x.status === 'UNAVAILABLE'))) &&
         ev.category !== 'announcement' &&
         ev.category !== 'deadline',
       timeSensitive: !!ep && ep.classification === 'time',

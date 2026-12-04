@@ -15,7 +15,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Circle, ExternalLink, Pencil, Send, EyeOff, CalendarPlus, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Circle, ExternalLink, Pencil, Send, CalendarPlus, ShieldCheck } from 'lucide-react';
 import { useCommand } from './context.tsx';
 import { Banner, Empty, Field, Modal } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
@@ -33,6 +33,7 @@ import {
   TEAM_ROLES,
   alignmentSnapshot,
   buildProduction,
+  redactForPublic,
   rangeText,
   type PPEpisode,
   type PortalProduction,
@@ -68,7 +69,7 @@ export function useProductionData(): { data: PortalProduction; publicData: Porta
     const base = { events: evs.items, characters: data.characters, responses: answers.items, reminderDays: config?.reminderDays };
     return {
       data: { ...built, calendar: calendarContent({ ...base, internal: true }) },
-      publicData: portalCopy({
+      publicData: redactForPublic(portalCopy({
         ...built,
         calendar: calendarContent(base),
         edu: buildEdu(built, recs.items).map(({ notes: _n, attachments: _a, history, clarifications, ...e }) => ({
@@ -77,7 +78,7 @@ export function useProductionData(): { data: PortalProduction; publicData: Porta
           history: history.map(({ by: _b, ...h }) => h),
           clarifications: clarifications.map(({ answeredBy: _ab, ...c }) => c),
         })),
-      }),
+      })),
     };
   }, [built, evs.items, data.characters, answers.items, config?.reminderDays, recs.items]);
   return { ...out, records: recs.items, loaded: recs.loaded };
@@ -104,14 +105,15 @@ export const ProductionPortalSync: React.FC = () => {
   const rec = portal.items.find((r) => r.id === PRODUCTION_PORTAL_ID);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!isManager || !loaded || !portal.loaded || !rec || rec.localOnly) return;
-    if (comparable(rec.content as PortalProduction) === comparable(data)) return;
+    if (!isManager || !loaded || !portal.loaded || rec?.localOnly) return;
+    // published automatically: created when missing, then kept in step with the records
+    if (rec && comparable(rec.content as PortalProduction) === comparable(data)) return;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       void portalStore
-        .put({ ...rec, content: portalCopy(data), publishedAt: nowIso(), publishedBy: user.name })
+        .put({ ...(rec || { id: PRODUCTION_PORTAL_ID, kind: 'production' as const, title: 'Production Alignment' }), content: data, publishedAt: nowIso(), publishedBy: user.name })
         .catch(() => undefined);
-    }, 2500);
+    }, rec ? 2500 : 800);
     return () => window.clearTimeout(timer.current);
   }, [isManager, loaded, portal.loaded, rec, data, user.name]);
   return null;
@@ -168,16 +170,7 @@ export const PublishBar: React.FC<{ p: PortalProduction }> = ({ p }) => {
     }
     setBusy(false);
   };
-  const unpublish = async () => {
-    setBusy(true);
-    try {
-      await portalStore.remove(PRODUCTION_PORTAL_ID);
-      actions.toast('Withdrawn from the client portal');
-    } catch (err) {
-      actions.toast(`Not withdrawn: ${err instanceof Error ? err.message : 'permission denied'}`);
-    }
-    setBusy(false);
-  };
+
   return (
     <div className="pa-pub">
       <div>
@@ -188,9 +181,9 @@ export const PublishBar: React.FC<{ p: PortalProduction }> = ({ p }) => {
             {rec.localOnly ? ' · on this device only' : upToDate ? ' · up to date' : ' · updating with the latest changes…'}
           </>
         ) : (
-          'not published — stakeholders cannot see Production Alignment yet'
+          'publishing… (needs a director, manager or administrator signed in)'
         )}
-        <span className="pc-dim"> · Visible to signed-in stakeholders, owners and executives (not the public). Updates automatically while published.</span>
+        <span className="pc-dim"> · Public on the client portal (actor availability and crew confirmations are left out). Published and updated automatically whenever a director, manager or administrator has the app open.</span>
       </div>
       <div className="pa-pub-a">
         <a className="pa-btn sm ghost" href="#/portal/production" target="_blank" rel="noreferrer">
@@ -201,11 +194,6 @@ export const PublishBar: React.FC<{ p: PortalProduction }> = ({ p }) => {
             <button type="button" className="pa-btn sm primary" disabled={busy} onClick={publish}>
               <Send size={14} aria-hidden /> {rec ? 'Update now' : 'Publish to client portal'}
             </button>
-            {rec && (
-              <button type="button" className="pa-btn sm" disabled={busy} onClick={unpublish}>
-                <EyeOff size={14} aria-hidden /> Unpublish
-              </button>
-            )}
           </>
         )}
       </div>

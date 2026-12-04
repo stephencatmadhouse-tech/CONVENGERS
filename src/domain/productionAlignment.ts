@@ -203,6 +203,8 @@ export interface PortalProduction {
   calendar?: import('./contentCalendar.ts').CalendarContent;
   /** Educational content episodes (client-safe copy: no internal notes, attachments or editor names). */
   edu?: import('./eduContent.ts').EduEpisode[];
+  /** Public copy: availability answers and crew confirmations removed. */
+  availabilityHidden?: boolean;
 }
 
 export interface ProductionInput {
@@ -986,3 +988,38 @@ export function alignmentSnapshot(p: PortalProduction, episodeId: string): Recor
 }
 
 export const rangeText = fmtR;
+
+/**
+ * Public portal copy: anyone can open it, so actor availability answers and crew confirmation
+ * details are removed (the internal app keeps them). Names, schedules and progress stay.
+ */
+export function redactForPublic(p: PortalProduction): PortalProduction {
+  const castOut = <T extends { availability: string; response?: unknown }>(c: T) => {
+    const { response: _r, ...rest } = c;
+    return { ...rest, availability: 'Pending' as const };
+  };
+  return {
+    ...p,
+    availabilityHidden: true,
+    episodes: p.episodes.map((e) => ({
+      ...e,
+      cast: e.cast.map(castOut),
+      directorConfirmed: false,
+      team: e.team.map((t) => ({ ...t, confirmed: false })),
+      checklist: e.checklist.map((c) => (c.id === 'cast' ? { ...c, done: false, na: true } : c)),
+      readiness: { ...e.readiness, awaiting: e.readiness.awaiting.filter((a) => a !== 'Character availability') },
+    })),
+    alerts: p.alerts.filter((a) => a.type !== 'castPending' && a.type !== 'teamIncomplete'),
+    ...(p.calendar ? { calendar: { ...p.calendar, responses: [] } } : {}),
+    ...(p.edu
+      ? {
+          edu: p.edu.map((e) => ({
+            ...e,
+            cast: e.cast.map(castOut),
+            checklist: e.checklist.filter((c) => c.key !== 'cast' && c.key !== 'director'),
+            readiness: { ...e.readiness, missing: e.readiness.missing.filter((m) => m !== 'Characters confirmed' && m !== 'Director confirmed') },
+          })),
+        }
+      : {}),
+  };
+}

@@ -98,7 +98,7 @@ export const CatTag: React.FC<{ c: ProdCategory; sub?: string }> = ({ c, sub }) 
   </span>
 );
 const StatusTag: React.FC<{ i: Pick<CCItem, 'status' | 'tone'> }> = ({ i }) => <span className={`pc-st ${i.tone}`}>{i.status}</span>;
-const TalentTag: React.FC<{ s: TalentStatus }> = ({ s }) => <span className={`cc-ts ${TALENT_TONE[s]}`}>{s}</span>;
+const TalentTag: React.FC<{ s: TalentStatus; hidden?: boolean }> = ({ s, hidden }) => (hidden ? null : <span className={`cc-ts ${TALENT_TONE[s]}`}>{s}</span>);
 
 /** Public (signed-out) view: published events only, production categories, no people. */
 export function guestProduction(events: CCEvent[]): PortalProduction {
@@ -369,7 +369,7 @@ function withMyAnswers(items: CCItem[], viewer: CCViewer): CCItem[] {
       if (!a) return p;
       changed = true;
       const status: TalentStatus = a.status === 'Available' ? (i.confirmed && i.category === 'shoot' ? 'CONFIRMED FOR SHOOT' : 'AVAILABLE') : a.status === 'Unavailable' ? 'UNAVAILABLE' : 'PENDING CONFIRMATION';
-      return { ...p, status, ...(a.note ? { note: a.note } : {}), ...(a.status === 'Adjustment requested' ? { request: { start: a.start, end: a.end } } : {}) };
+      return { ...p, status, hidden: false, ...(a.note ? { note: a.note } : {}), ...(a.status === 'Adjustment requested' ? { request: { start: a.start, end: a.end } } : {}) };
     });
     return changed ? { ...i, people } : i;
   });
@@ -660,7 +660,7 @@ const WeekView: React.FC<{ anchor: string; today: string; list: CCItem[]; onOpen
                   {i.people.length > 0 && (
                     <span className="cc-w-people">
                       {i.people.slice(0, 4).map((p) => (
-                        <span key={p.id} className={`cc-pp ${TALENT_TONE[p.status]}`} title={`${p.actor ? `${p.actor} as ` : ''}${p.name} — ${p.status}`}>
+                        <span key={p.id} className={`cc-pp ${p.hidden ? '' : TALENT_TONE[p.status]}`} title={`${p.actor ? `${p.actor} as ` : ''}${p.name}${p.hidden ? '' : ` — ${p.status}`}`}>
                           {p.name}
                         </span>
                       ))}
@@ -746,7 +746,7 @@ export const ItemCard: React.FC<{ i: CCItem; onOpen: (i: CCItem) => void; full?:
     {i.people.length > 0 && (
       <span className="cc-ic-people">
         {i.people.slice(0, full ? 8 : 4).map((p) => (
-          <span key={p.id} className={`cc-pp ${TALENT_TONE[p.status]}`} title={p.status}>
+          <span key={p.id} className={`cc-pp ${p.hidden ? '' : TALENT_TONE[p.status]}`} title={p.hidden ? undefined : p.status}>
             {p.actor ? `${p.name} · ${p.actor}` : p.name}
           </span>
         ))}
@@ -862,7 +862,7 @@ const AvailabilityControl: React.FC<{ item: CCItem; person: CCPerson; actions: C
   const [adj, setAdj] = useState(false);
   const [r, setR] = useState({ start: '', end: '', note: '' });
   const [busy, setBusy] = useState(false);
-  if (!actions.onAvailability) return <TalentTag s={person.status} />;
+  if (!actions.onAvailability) return <TalentTag s={person.status} hidden={person.hidden} />;
   const send = async (status: AvailabilityResponse['status'], note?: string, range?: { start: string; end: string }) => {
     setBusy(true);
     await actions.onAvailability!(item, person.id, status, note, range);
@@ -872,7 +872,7 @@ const AvailabilityControl: React.FC<{ item: CCItem; person: CCPerson; actions: C
   return (
     <div className={`cc-avail ${compact ? 'compact' : ''}`}>
       <span className="cc-avail-who">
-        {person.actor ? `${person.actor} as ${person.name}` : person.name} <TalentTag s={person.status} />
+        {person.actor ? `${person.actor} as ${person.name}` : person.name} <TalentTag s={person.status} hidden={person.hidden} />
       </span>
       <span className="cc-avail-b">
         <button type="button" className="cc-btn sm ok" disabled={busy} onClick={() => send('Available')} aria-label={`Available — ${person.name}`}>
@@ -1021,7 +1021,7 @@ const DetailPanel: React.FC<{ i: CCItem; items: CCItem[]; viewer: CCViewer; acti
                     <b>{p.name}</b>
                     <span className="cc-dim">{p.actor ? `Played by ${p.actor}` : 'Actor / actress not recorded'}{p.role ? ` · ${p.role}` : ''}</span>
                   </span>
-                  <TalentTag s={p.status} />
+                  <TalentTag s={p.status} hidden={p.hidden} />
                 </li>
               ))}
             </ul>

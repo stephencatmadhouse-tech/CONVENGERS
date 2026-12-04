@@ -1641,3 +1641,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* public copy: availability answers and crew confirmations are not published */
+.pa-public .pa-av-only {
+  display: none !important;
+}
+.pa-public .pa-people-s span {
+  background: #f1f2f5;
+  color: #374151;
+}

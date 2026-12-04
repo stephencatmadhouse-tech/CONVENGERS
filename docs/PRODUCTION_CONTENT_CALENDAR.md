@@ -146,8 +146,7 @@ Actors and actresses see only notices about their own schedules.
 | Director (project director role) | Same as production admin: confirm schedules, assign characters, coordinate filming |
 | Production team (production coordinator and other staff) | View; propose events; record talent availability |
 | Actor / Actress (`talent` role, client portal) | Their assigned schedules; confirm availability; request adjustments; block dates; notifications |
-| Client / stakeholder / owner / executive | Published production schedules, episodes, characters, announcements and alerts (read only) |
-| Public | Published production events only (no people) |
+| Client / stakeholder / owner / executive / public visitor | Published production schedules, episode shoots, characters, announcements and alerts (read only). Actor availability is not shown; only actors see their own answers. |
 
 ## Before using it
 
@@ -156,7 +155,7 @@ Actors and actresses see only notices about their own schedules.
    * the `availability` collection;
    * talent read access to their own characters;
    * the manager-only reminder settings.
-2. Publish **Production Alignment** once, using *Publish to client portal* on the Calendar tab. After that, signed-in stakeholders and talent see episode shoots and characters, and the published copy updates itself whenever a manager has the app open.
+2. Nothing else to do: the production copy publishes itself whenever a director, manager or administrator has the app open. Everyone on the client portal then sees the episode shoots and characters, without actor availability.
 
 ## Tests
 

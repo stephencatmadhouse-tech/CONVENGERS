@@ -162,7 +162,7 @@ export type PortalRecordKind = 'snapshot' | 'report' | 'photo' | 'document' | 'c
  * Approved project documents (`document`) are restricted to the Project Owner,
  * Executives and internal users — enforced by firestore.rules.
  */
-export const PUBLIC_PORTAL_KINDS: PortalRecordKind[] = ['snapshot', 'report', 'photo', 'consideration', 'update', 'event'];
+export const PUBLIC_PORTAL_KINDS: PortalRecordKind[] = ['snapshot', 'report', 'photo', 'consideration', 'update', 'event', 'production'];
 
 /** Shape of every document in the external `portal` collection. */
 export interface PortalRecord {

@@ -34,23 +34,14 @@ export const EducationalPortal: React.FC<{ user: User; fullItems?: PortalRecord[
   const [open, setOpen] = useState<EduEpisode | null>(null);
   const list = ((rec?.content as PortalProduction | undefined)?.edu || []) as EduEpisode[];
   const today = todayIso();
-  if (!signedIn || !rec || !list.length)
+  if (!rec || !list.length)
     return (
       <div className="edm">
         <Head />
         <section className="cc-card">
           <p>
-            {!signedIn
-              ? 'Educational content progress is available to signed-in project stakeholders, the production team and cast.'
-              : rec || own.loaded || fullItems
-                ? 'The educational content schedule has not been published yet.'
-                : 'Loading…'}
+            {rec || own.loaded || fullItems ? 'The educational content schedule has not been published yet.' : 'Loading…'}
           </p>
-          {!signedIn && onLogin && audience === 'guest' && (
-            <button type="button" className="cc-btn primary" onClick={onLogin}>
-              Sign in
-            </button>
-          )}
         </section>
       </div>
     );

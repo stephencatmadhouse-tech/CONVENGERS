@@ -13,7 +13,7 @@
   * Production Readiness;
   * Content Calendar;
   * Pending Topics & Clarifications.
-* **Client portal:** *Educational Content*, read only, for signed-in stakeholders, owners, executives and talent.
+* **Client portal:** *Educational Content*, read only, for everyone on the client portal, signed in or not.
 
 ## Data: added to the existing records, nothing duplicated
 
@@ -139,7 +139,7 @@ Alerts appear on the Overview and in the internal **notification center**. Direc
 ## Before using it
 
 1. Publish the updated `firestore.rules`. They make `eduApproval` manager-only.
-2. Publish Production Alignment, using *Publish to client portal*. The portal page then shows the educational content, and it updates automatically while a manager has the app open.
+2. Nothing else to do: the client copy publishes and updates itself whenever a director, manager or administrator has the app open.
 
 ## Tests
 

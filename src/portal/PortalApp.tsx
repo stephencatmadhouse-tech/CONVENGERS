@@ -142,7 +142,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
   const snap = byKind.snapshot?.content as PortalSnapshot | undefined;
   // schedule changes (added / rescheduled / postponed / cancelled) in the last 14 days
   const calUpdates = useMemo(() => recentUpdates(clientEvents(byKind.events).filter((e) => productionCategoryOf({ category: e.category, type: 'Other' })), todayIso()).length, [byKind.events]);
-  const ctx = { snap, snapRec: byKind.snapshot, ...byKind, go, param, full, onLogin, audience, portalItems: full ? portal.items : undefined };
+  const ctx = { snap, snapRec: byKind.snapshot, ...byKind, go, param, full, onLogin, audience, portalItems: portal.items };
   const isPhone = useIsPhone();
   if (isPhone) {
     const unavailable =
@@ -254,9 +254,9 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
                     <NoSnapshot />
                   ))}
                 {tab === 'timeline' && <ClientTimeline {...ctx} />}
-                {tab === 'calendar' && <CalendarPage events={byKind.events} user={user} fullItems={full ? portal.items : undefined} onLogin={onLogin} />}
-                {tab === 'production' && <ProductionAlignmentPage audience={audience} fullItems={full ? portal.items : undefined} onLogin={onLogin} />}
-                {tab === 'edu' && <EducationalPortal user={user} fullItems={full ? portal.items : undefined} onLogin={onLogin} go={go} />}
+                {tab === 'calendar' && <CalendarPage events={byKind.events} user={user} fullItems={portal.items} onLogin={onLogin} />}
+                {tab === 'production' && <ProductionAlignmentPage audience={audience} fullItems={portal.items} onLogin={onLogin} />}
+                {tab === 'edu' && <EducationalPortal user={user} fullItems={portal.items} onLogin={onLogin} go={go} />}
                 {tab === 'gallery' && <Gallery {...ctx} />}
                 {tab === 'updates' && <ClientUpdates {...ctx} />}
                 {tab === 'documents' && <ClientDocuments {...ctx} />}

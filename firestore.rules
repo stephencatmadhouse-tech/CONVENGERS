@@ -295,9 +295,8 @@ service cloud.firestore {
     // are readable only by the Project Owner, Executives and internal users.
     // Only Project Managers / Administrators publish (write).
     match /portal/{id} {
-      allow read: if resource.data.kind in ['snapshot', 'report', 'photo', 'consideration', 'update', 'event']
-        || isInternal() || isPortalDocumentReader()
-        || (resource.data.kind == 'production' && isExternal());
+      allow read: if resource.data.kind in ['snapshot', 'report', 'photo', 'consideration', 'update', 'event', 'production']
+        || isInternal() || isPortalDocumentReader();
       allow write: if isManager();
     }
 

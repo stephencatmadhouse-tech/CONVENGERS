@@ -177,3 +177,21 @@ test('production alignment: completed shoots, KPIs, monthly plan, matrix, window
   assert.ok(p.episodes.every((e) => e.milestoneIds.every((id) => p.milestones.some((m) => m.id === id))));
   assert.ok(episodeActivityId('x').startsWith('EP-'));
 });
+
+test('production alignment: the public copy leaves out availability answers and crew confirmations', async () => {
+  const { redactForPublic } = await import('./productionAlignment.ts');
+  const e = ep(9);
+  const cid = e.characters.find((id) => INITIAL_CHARACTERS.some((c) => c.id === id))!;
+  const p = run([{ id: e.id, directorConfirmed: true, team: { coordinator: { name: 'Coordinator A', confirmed: true } }, cast: { [cid]: { availability: 'Unavailable' } } }], '2027-01-05');
+  assert.ok(p.alerts.some((a) => a.type === 'castPending'));
+  const pub = redactForPublic(p);
+  assert.equal(pub.availabilityHidden, true);
+  const pe = pub.episodes.find((x) => x.id === e.id)!;
+  assert.ok(pe.cast.length > 0, 'character names stay');
+  assert.ok(pe.cast.every((c) => c.availability === 'Pending' && !('response' in c)), 'no availability answers');
+  assert.equal(pe.directorConfirmed, false);
+  assert.ok(pe.team.every((t) => !t.confirmed));
+  assert.equal(pe.team.find((t) => t.role === 'coordinator')!.name, 'Coordinator A', 'names stay');
+  assert.ok(!pub.alerts.some((a) => a.type === 'castPending' || a.type === 'teamIncomplete'));
+  assert.ok(!JSON.stringify(pub).includes('Unavailable'));
+});
