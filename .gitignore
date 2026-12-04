@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# MEP drawing sheets for the monthly alignment deck (signed engineering drawings:
+# kept out of this public repository; build.mjs embeds them when present)
+presentation/src/mep/
+presentation/dist/*.private.html

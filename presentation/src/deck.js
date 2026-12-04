@@ -146,6 +146,7 @@ const SLIDES = [
   { id: 's3', ws: 'O', short: 'Framework', title: 'One Project. Two Workstreams.' },
   { id: 's4', ws: 'C', short: 'Construction', title: 'Building Progress Report' },
   { id: 's5', ws: 'C', short: 'Look-ahead', title: "What's Next in Construction?" },
+  { id: 'smep', ws: 'C', short: 'MEP alignment', title: 'MEP Design Alignment' },
   { id: 's6', ws: 'P', short: 'Production', title: 'Behind the Scenes of Convengers' },
   { id: 's7', ws: 'P', short: 'Shoot calendar', title: 'Upcoming Shoots & Production Activities' },
   { id: 's8', ws: 'I', short: 'Integration', title: 'Where Construction Meets Production' },
@@ -157,9 +158,9 @@ const SLIDES = [
 const NAV = [
   { label: 'Monthly overview', slide: 1, color: '#ecebe6' },
   { label: 'Construction', slide: 3, color: 'var(--con)' },
-  { label: 'Production', slide: 5, color: 'var(--pro)' },
-  { label: 'Integrated coordination', slide: 7, color: 'linear-gradient(135deg,var(--con) 50%,var(--pro) 50%)' },
-  { label: 'Next month outlook', slide: 10, color: '#ecebe6' },
+  { label: 'Production', slide: 6, color: 'var(--pro)' },
+  { label: 'Integrated coordination', slide: 8, color: 'linear-gradient(135deg,var(--con) 50%,var(--pro) 50%)' },
+  { label: 'Next month outlook', slide: 11, color: '#ecebe6' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -174,6 +175,7 @@ function emptyReport(month) {
     construction: {
       status: 'none', phase: '', progressActual: '', progressPlanned: '', progressAsOf: '', summary: '',
       accomplishments: [], ongoing: [], pending: [], milestones: [], concerns: [], lookahead: [],
+      mepItems: [], mepMeeting: '', mepAttendees: '',
     },
     production: {
       status: 'none', summary: '',
@@ -234,6 +236,8 @@ function loadStore() {
   } else if (valid(embedded)) STORE = embedded;
   else STORE = newStore();
   if (!STORE.months[STORE.activeMonth]) STORE.activeMonth = Object.keys(STORE.months).sort().pop();
+  // reports saved before the MEP alignment slide existed
+  Object.values(STORE.months).forEach((r) => { const c = r.construction || (r.construction = {}); if (!Array.isArray(c.mepItems)) c.mepItems = []; if (c.mepMeeting == null) c.mepMeeting = ''; if (c.mepAttendees == null) c.mepAttendees = ''; });
 }
 
 const R = () => STORE.months[STORE.activeMonth];
@@ -274,6 +278,7 @@ const UI = {
   tsFilter: 'upcoming',
   ws: 'All', basis: BASIS.slice(), showSrc: true,
   drawerTab: 'info',
+  mepDisc: 'all', mepSheet: null,
 };
 const passBasis = (it) => !it || !it.basis || UI.basis.includes(it.basis);
 const passWs = (ws) => UI.ws === 'All' || ws === UI.ws || ws === 'Integrated' || UI.ws === 'Integrated';
@@ -470,7 +475,7 @@ function s2() {
       ${progress}
       <div class="scroll" data-minzoom=".67" style="margin-top:14px"><div class="exsum" style="font-size:20px">${val(c.summary, 'Construction status summary')}</div></div>
     </div>
-    <div class="panel P wspanel rise d2" data-go="5" role="button" tabindex="0">
+    <div class="panel P wspanel rise d2" data-go="6" role="button" tabindex="0">
       <div class="wshead"><div class="icn">${ICON.clap}</div><div class="big"><small>Workstream 02</small>Production</div><div class="go">${healthChip(p.status, true)}<span class="golink">Open report →</span></div></div>
       <div class="phase"><b>Series format</b>24 episodes · Ep 1 &amp; 24 standalone · Ep 2–23: 1:30 educational + 1:30 film</div>
       <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
@@ -521,7 +526,7 @@ function s3() {
       <div class="hubcol"><div class="hub"><div><img src="${IMG.emblem}" alt=""><b>Project<br>Manager</b><small>Central coordination</small></div></div>
         <div class="orbits">${orb.map(([t]) => `<span class="orbit">${esc(t)}</span>`).join('')}</div></div>
     </div>
-    <div class="fwcol P rise d3" data-go="5" role="button" tabindex="0"><h3>Production</h3><div class="sub">Telling the story · series &amp; education</div>
+    <div class="fwcol P rise d3" data-go="6" role="button" tabindex="0"><h3>Production</h3><div class="sub">Telling the story · series &amp; education</div>
       <div class="fwlist">${pro.map((t, i) => `<div class="fwitem"><span class="n">${i + 1}</span>${esc(t)}</div>`).join('')}</div></div>
    </div>
    <p class="fwnote rise d4">The <b>Project Manager</b> oversees both workstreams as one project — keeping construction and shooting schedules <b>aligned</b>, owners <b>accountable</b>, every team <b>informed</b>, and stakeholder <b>decisions made on time</b>.</p>
@@ -617,6 +622,98 @@ function s5() {
   </div>${pencil('lookahead')}${foot(4)}`;
 }
 
+/* ---------- MEP design alignment ---------- */
+const DISC = { P: { label: 'Plumbing', color: '#3d8bff' }, M: { label: 'Mechanical', color: '#22c3d6' }, E: { label: 'Electrical', color: '#ffb020' } };
+const MEPSTAT = { 'For alignment': 'yellow', 'For approval': 'orange', 'Revise drawing': 'red', Aligned: 'green', 'On hold': 'gray' };
+let MEP = null;
+// Drawing sheets embedded by build.mjs from src/mep/ (kept out of the repository); null when not embedded.
+function mepData() {
+  if (MEP === null) { try { MEP = JSON.parse($('#deck-mep').textContent) || false; } catch (e) { MEP = false; } }
+  return MEP || { sets: [], sheets: [] };
+}
+const mepSheets = () => mepData().sheets || [];
+const mepShown = () => mepSheets().filter((x) => UI.mepDisc === 'all' || x.disc === UI.mepDisc);
+const mepDisc = (d) => DISC[d] || { label: 'MEP', color: '#9aa2ae' };
+const mepStatChip = (st) => `<span class="chip ${MEPSTAT[st || 'For alignment'] || 'gray'}">${esc(st || 'For alignment')}</span>`;
+function mepRefSheets(ref) {
+  const r = String(ref || '').toUpperCase();
+  return mepSheets().filter((x) => new RegExp('(^|[^A-Z0-9])' + x.code.toUpperCase().replace(/[-]/g, '\\-') + '(?![0-9])').test(r));
+}
+function sMep() {
+  const c = R().construction, all = c.mepItems || [], f = UI.mepDisc;
+  const sheets = mepSheets(), shown = mepShown();
+  const cur = shown.find((x) => x.id === UI.mepSheet) || shown.find((x) => x.floors && x.floors !== 'All') || shown[0];
+  const its = all.filter((x) => f === 'all' || x.disc === f);
+  const sets = mepData().sets || [];
+  const set = cur && sets.find((x) => x.disc === cur.disc);
+  const cnt = (st) => its.filter((x) => (x.status || 'For alignment') === st).length;
+  return `${head(5, 'Design meeting · MEP placement vs. architectural plans', 'Where Do the <em>Systems</em> Go?')}
+  <div class="sbody"><div class="mepwrap">
+   <div class="panel C mepview rise d1">
+    <div class="ptitle">${ICON.ruler}MEP drawing set<span class="cnt">${sheets.length} sheets · ${all.length} placement items</span></div>
+    <div class="fpills">${['all', 'P', 'M', 'E'].map((k) => `<button class="fpill ${f === k ? 'on' : ''}" data-mepd="${k}"><span class="d" style="background:${k === 'all' ? '#fff' : DISC[k].color}"></span>${k === 'all' ? 'All' : DISC[k].label} · ${k === 'all' ? all.length : all.filter((x) => x.disc === k).length}</button>`).join('')}</div>
+    ${cur ? `<div class="mepmain" data-mepzoom="${esc(cur.id)}" role="button" tabindex="0" title="Open ${esc(cur.code)} full screen"><img data-mepimg="${esc(cur.id)}" alt="${esc(cur.code + ' · ' + cur.title)}"><span class="mephint">⤢ Click to enlarge · zoom &amp; pan</span></div>
+    <div class="mepcap"><span class="mepcode" style="background:${mepDisc(cur.disc).color}">${esc(cur.code)}</span><b>${esc(cur.title)}</b><span class="fl">${esc(cur.floors || '')}</span>${set ? `<small title="${esc(set.by || '')}">${esc(set.name)} · ${esc(set.issued || '')}</small>` : ''}</div>
+    <div class="mepthumbs">${shown.map((x) => `<button class="${x.id === cur.id ? 'on' : ''}" data-mepsheet="${esc(x.id)}" title="${esc(x.code + ' · ' + x.title)}"><img data-mepimg="${esc(x.id)}" data-thumb="1" alt=""><span style="border-color:${mepDisc(x.disc).color}">${esc(x.code)}</span></button>`).join('')}</div>`
+    : `<div class="empty" style="flex:1"><b>Drawing sheets are not embedded in this copy</b>The signed MEP drawings are kept out of the public repository. Put the sheet images and <code>manifest.json</code> in <code>presentation/src/mep/</code> and rebuild, or open the copy that includes them. The alignment items on the right still work without them.</div>`}
+   </div>
+   <div class="mepside rise d2">
+    <div class="panel C mepmeet"><div class="ptitle">${ICON.users}Design alignment meeting</div>
+      <div class="mepmk"><div><b>Meeting date</b>${c.mepMeeting ? esc(fmtD(c.mepMeeting, true)) : ph('Set date')}</div><div><b>Attendees</b>${val(c.mepAttendees, 'List attendees')}</div></div>
+      <div class="mepagenda">Agree the <b>placement and locations</b> of mechanical, plumbing and electrical fixtures &amp; equipment <b>against the architectural plans</b>.</div>
+      <div class="mepsets">${sets.length ? sets.map((x) => { const codes = sheets.filter((y) => y.disc === x.disc && !/^3D/.test(y.code)).map((y) => y.code); return `<div title="${esc(x.scope || '')}"><i style="background:${mepDisc(x.disc).color}"></i><b>${esc(x.name)}</b><span>${esc(codes.length > 1 ? codes[0] + ' – ' + codes[codes.length - 1] : codes.join(''))} · ${esc(x.issued || '')}</span></div>`; }).join('') : ''}</div>${pencil('mep')}</div>
+    <div class="panel C mepitems"><div class="ptitle">${ICON.pin}Placement items for alignment<span class="cnt">${its.length}</span></div>
+      <div class="mepstat">${Object.keys(MEPSTAT).map((st) => (cnt(st) ? `<span class="chip ${MEPSTAT[st]}">${cnt(st)} ${esc(st)}</span>` : '')).join('')}</div>
+      <div class="scroll" data-minzoom=".8">${its.length ? its.map((x) => `<div class="meprow" data-open="mep:${esc(x.id)}" role="button" tabindex="0">
+        <span class="mepcode" style="background:${mepDisc(x.disc).color}">${esc(x.disc || '?')}</span>
+        <div><h5>${esc(x.item || '(untitled)')}</h5><div class="k">${val(x.location, 'Room / floor')}${x.ref ? ' · ' + esc(x.ref) : ''}</div>${x.align ? `<div class="q">${esc(x.align)}</div>` : ''}${x.decision ? `<div class="dec"><b>Agreed</b> ${esc(x.decision)}</div>` : ''}</div>
+        ${mepStatChip(x.status)}</div>`).join('') : `<div class="empty"><b>No placement items entered${f !== 'all' ? ' for ' + esc(DISC[f].label.toLowerCase()) : ''}</b>Add the fixtures and equipment to align with the architectural plans in <b>Edit data → MEP alignment</b>.</div>`}</div>${pencil('mep')}</div>
+   </div>
+  </div></div>${foot(5)}`;
+}
+
+/* full-screen sheet viewer (zoom & pan) */
+const LB = { id: null, z: 1, x: 0, y: 0, fit: 1, drag: null };
+function openSheet(id) {
+  const sh = mepSheets().find((x) => x.id === id); if (!sh) return;
+  closeModal();
+  LB.id = id;
+  const box = $('#mepbox');
+  box.innerHTML = `<div class="lbbar"><span class="mepcode" style="background:${mepDisc(sh.disc).color}">${esc(sh.code)}</span><b>${esc(sh.title)}</b><span class="fl">${esc(sh.floors || '')}</span><span class="sp"></span>
+    <button class="tbtn" data-lb="prev" title="Previous sheet (←)">‹ Prev</button><button class="tbtn" data-lb="next" title="Next sheet (→)">Next ›</button>
+    <button class="tbtn" data-lb="out" title="Zoom out (−)">−</button><button class="tbtn" data-lb="fit" title="Fit (0)">Fit</button><button class="tbtn" data-lb="in" title="Zoom in (+)">+</button><button class="tbtn primary" data-lb="close" title="Close (Esc)">✕ Close</button></div>
+    <div class="lbarea"><img alt="${esc(sh.code)}" draggable="false"></div><div class="lbhint">Scroll or + / − to zoom · drag to pan · double-click to zoom in · ← → other sheets · Esc to close</div>`;
+  const img = $('.lbarea img', box);
+  img.onload = lbFit;
+  img.src = sh.src;
+  box.classList.add('show');
+}
+function closeSheet() { const b = $('#mepbox'); b.classList.remove('show'); b.innerHTML = ''; LB.id = null; }
+function lbApply() { const img = $('#mepbox .lbarea img'); if (img) img.style.transform = `translate(${LB.x}px,${LB.y}px) scale(${LB.z})`; }
+function lbFit() {
+  const a = $('#mepbox .lbarea'), img = $('#mepbox .lbarea img');
+  if (!a || !img || !img.naturalWidth) return;
+  LB.fit = Math.min(a.clientWidth / img.naturalWidth, a.clientHeight / img.naturalHeight);
+  LB.z = LB.fit; LB.x = (a.clientWidth - img.naturalWidth * LB.z) / 2; LB.y = (a.clientHeight - img.naturalHeight * LB.z) / 2;
+  lbApply();
+}
+function lbZoom(f, cx, cy) {
+  const a = $('#mepbox .lbarea'); if (!a) return;
+  if (cx == null) { cx = a.clientWidth / 2; cy = a.clientHeight / 2; }
+  const nz = Math.max(LB.fit * 0.8, Math.min(Math.max(LB.fit * 2, 1.6), LB.z * f));
+  const k = nz / LB.z;
+  LB.x = cx - (cx - LB.x) * k; LB.y = cy - (cy - LB.y) * k; LB.z = nz;
+  lbApply();
+}
+function lbStep(d) {
+  const list = mepShown().length ? mepShown() : mepSheets();
+  const i = list.findIndex((x) => x.id === LB.id);
+  const n = list[(i + d + list.length) % list.length];
+  if (!n) return;
+  UI.mepSheet = n.id; openSheet(n.id);
+  if (SLIDES[UI.slide].id === 'smep') renderSlide(UI.slide);
+}
+
 function stepBars(eps, keys) {
   return keys.map((k) => {
     const def = STEPS.find((s) => s.k === k);
@@ -647,7 +744,7 @@ function s6() {
   const stageCounts = {};
   eps.forEach((e) => { const s = epStage(e); stageCounts[s] = (stageCounts[s] || 0) + 1; });
   const filt = UI.epFilter;
-  return `${head(5, 'Production workstream · monthly update', 'Behind the Scenes of <em class="P">Convengers</em>')}
+  return `${head(6, 'Production workstream · monthly update', 'Behind the Scenes of <em class="P">Convengers</em>')}
   <div class="sbody">
    <div class="prod">
     <div class="quad rise d1">
@@ -679,7 +776,7 @@ function s6() {
       </div>
     </div>
    </div>
-  </div>${foot(5)}`;
+  </div>${foot(6)}`;
 }
 
 /* ---------- calendars ---------- */
@@ -761,7 +858,7 @@ function s7() {
   const ym = UI.cal7 || nextMonth();
   const A = asOf();
   const up = R().calendar.filter((e) => e.layer === 'P' && passBasis(e) && (e.end || e.start) >= A && e.status !== 'completed').sort((a, b) => a.start.localeCompare(b.start)).slice(0, 12);
-  return `${head(6, 'Production calendar & shooting schedule', 'Upcoming <em class="P">Shoots</em> &amp; Production Activities')}
+  return `${head(7, 'Production calendar & shooting schedule', 'Upcoming <em class="P">Shoots</em> &amp; Production Activities')}
   <div class="sbody">
    <div style="display:grid;grid-template-columns:1fr 470px;gap:18px;flex:1;min-height:0">
     <div class="calwrap rise d1">
@@ -777,7 +874,7 @@ function s7() {
       <div class="panel" style="flex:none;padding:14px 18px"><div style="font-size:18px;line-height:1.4;color:var(--text2)">Cast availability is shown as <b>not confirmed</b> until each cast member confirms. Click any day or event for details.</div></div>
     </div>
    </div>
-  </div>${foot(6)}`;
+  </div>${foot(7)}`;
 }
 
 function s8() {
@@ -788,7 +885,7 @@ function s8() {
   if (UI.tsFilter === 'attention') ts = ts.filter((t) => !['ready', 'done'].includes(t.readiness));
   const alerts = allAlerts();
   const sevN = (s) => alerts.filter((a) => cap(a.severity) === s && isOpen(a.status)).length;
-  return `${head(7, 'Construction & production integration', 'Where <em>Construction</em> Meets <em class="P">Production</em>')}
+  return `${head(8, 'Construction & production integration', 'Where <em>Construction</em> Meets <em class="P">Production</em>')}
   <div class="sbody">
    <div class="integ">
     <div class="panel I rise d1"><div class="ptitle"><span class="tag" style="background:linear-gradient(135deg,var(--con) 50%,var(--pro) 50%)">A</span>Time-sensitive educational content<span class="cnt">${ts.length}</span></div>
@@ -808,7 +905,7 @@ function s8() {
       <div class="sevcount" style="margin-bottom:10px">${SEV.slice().reverse().map((s) => `<span class="sev ${s}">${sevN(s)} ${s}</span>`).join('')}</div>
       <div class="scroll">${alerts.length ? alerts.map(alertCard).join('') : emptyBox('No alerts', null)}</div>${pencil('alerts')}</div>
    </div>
-  </div>${foot(7)}`;
+  </div>${foot(8)}`;
 }
 function alertCard(a) {
   return `<div class="alert" style="--sev:${sevColor(a.severity)}" ${a.auto ? '' : `data-open="al:${esc(a.id)}"`}>
@@ -825,7 +922,7 @@ function s9() {
   const pairs = linkedPairs(inMonth);
   const cN = inMonth.filter((e) => e.layer === 'C').length, pN = inMonth.filter((e) => e.layer === 'P').length;
   const stop = inMonth.filter((e) => e.type === 'Work stoppage');
-  return `${head(8, 'Integrated monthly calendar', 'One <em>Shared</em> Project <em class="P">Calendar</em>')}
+  return `${head(9, 'Integrated monthly calendar', 'One <em>Shared</em> Project <em class="P">Calendar</em>')}
   <div class="sbody">
    <div class="ical">
     <div class="calwrap rise d1">
@@ -849,7 +946,7 @@ function s9() {
         </div>${pencil('calendar')}</div>
     </div>
    </div>
-  </div>${foot(8)}`;
+  </div>${foot(9)}`;
 }
 
 function s10() {
@@ -859,7 +956,7 @@ function s10() {
   const shown = risks.filter((x) => (UI.riskArea === 'All' || x.area === UI.riskArea) && (UI.riskStatus === 'all' || isOpen(x.status)));
   const decisions = r.decisions;
   const color = { Construction: 'var(--con)', Production: 'var(--pro)', Integrated: '#ecebe6' };
-  return `${head(9, 'Risks, blockers & decisions required', 'What Needs Our <em>Attention?</em>')}
+  return `${head(10, 'Risks, blockers & decisions required', 'What Needs Our <em>Attention?</em>')}
   <div class="sbody" style="gap:16px">
    <div class="rsum rise d1">${areas.map((a) => {
       const open = r.risks.filter((x) => x.area === a && isOpen(x.status));
@@ -877,7 +974,7 @@ function s10() {
       <div class="scroll">${decisions.length ? decisions.map((d) => `<div class="dec" data-open="dec:${esc(d.id)}" style="cursor:pointer"><div class="w">Decision from: ${esc(d.from || 'Stakeholder')} ${d.needBy ? '· needed by ' + esc(fmtD(d.needBy, true)) : ''}</div><div class="q">${esc(d.decision)}</div><div class="c">${d.context ? esc(d.context) : ''}</div><div style="margin-top:6px"><span class="chip ${isOpen(d.status) ? 'yellow' : 'green'}" style="font-size:15px">${esc(d.status || 'Awaiting decision')}</span></div></div>`).join('')
         : `<div class="empty"><b>No decisions logged</b>Decisions are only listed when the PM records one that genuinely needs client, director or management approval. None are assumed.</div>`}</div>${pencil('decisions')}</div>
    </div>
-  </div>${foot(9)}`;
+  </div>${foot(10)}`;
 }
 
 function derivedOutlook() {
@@ -899,7 +996,7 @@ function s11() {
   }).join('');
   const top = o.top5.slice(0, 5);
   while (top.length < 5) top.push(null);
-  return `${head(10, 'Next month outlook · ' + monthLabel(nm), 'The Road <em>Ahead</em>')}
+  return `${head(11, 'Next month outlook · ' + monthLabel(nm), 'The Road <em>Ahead</em>')}
   <div class="sbody" style="gap:18px">
    <div class="road">
     <div class="panel C rise d1"><div class="ptitle">${ICON.crane}Construction priorities</div><div class="scroll">${groupList(o.construction, ['Target milestone', 'Critical activity', 'Upcoming approval', 'Required coordination', 'Expected accomplishment'], 'var(--yellow)')}</div>${pencil('outlook')}</div>
@@ -908,7 +1005,7 @@ function s11() {
    <div class="rise d3" style="flex:none"><div class="kicker" style="margin-bottom:10px;color:#fff;font-size:24px"><span class="num">5</span>Top priorities for next month <span style="font-size:17px;color:var(--muted);letter-spacing:.08em">ranked by urgency · impact · dependencies</span></div>
     <div class="top5">${top.map((t, i) => t ? `<div class="t5 ${i === 0 ? 'n1' : ''}"><div class="rk">${i + 1}</div><div class="ws"><span class="wsdot ${(t.workstream || 'I')[0]}"></span>${esc(t.workstream || 'Integrated')}</div><h5><span class="rnum">${i + 1}</span>${esc(t.title)}</h5><p>${t.why ? esc(t.why) : ''}${t.owner ? `<br><b style="color:var(--text2)">Owner: ${esc(t.owner)}</b>` : ''}</p></div>`
       : `<div class="t5" style="border-style:dashed"><div class="rk">${i + 1}</div><h5 style="color:#8c94a1"><span class="rnum" style="color:#5b6371">${i + 1}</span>[Priority ${i + 1}]</h5><p>Set by the PM in Edit data → Outlook.</p></div>`).join('')}</div></div>
-  </div>${foot(10)}`;
+  </div>${foot(11)}`;
 }
 
 function s12() {
@@ -927,10 +1024,10 @@ function s12() {
     <div class="panel rise d4"><div class="ptitle" style="font-size:22px">${ICON.users}Stakeholder commitments</div><div class="scroll">${cl.commitments.length ? `<ul>${cl.commitments.map((c) => `<li><b style="font-family:var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--yellow)">${esc(c.who)}</b> — ${esc(c.commitment)}</li>`).join('')}</ul>` : `<div class="empty" style="font-size:18px">Record each stakeholder’s commitment as agreed in the meeting.</div>`}</div>${pencil('closing')}</div>
    </div>
    <div class="quote rise d5"><img class="em" src="${IMG.emblem}" alt="Convengers emblem"><q>Every construction milestone creates an opportunity to tell the story. Every production activity brings the project closer to its vision.</q><img class="wm" src="${IMG.wordmark}" alt="Convengers — Construction Multiverse"></div>
-  </div>${foot(11)}`;
+  </div>${foot(12)}`;
 }
 
-const RENDER = [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12];
+const RENDER = [s1, s2, s3, s4, s5, sMep, s6, s7, s8, s9, s10, s11, s12];
 
 /* ------------------------------------------------------------------ */
 /* 9. Rendering, navigation, scaling                                   */
@@ -941,7 +1038,7 @@ function fit() {
   const w = vp.clientWidth, h = vp.clientHeight;
   stageScale = Math.min(w / 1920, h / 1080);
   st.style.transform = `translate(${(w - 1920 * stageScale) / 2}px, ${(h - 1080 * stageScale) / 2}px) scale(${stageScale})`;
-  if (UI.slide === 8) requestAnimationFrame(() => drawLinks('9'));
+  if (UI.slide === 9) requestAnimationFrame(() => drawLinks('9'));
 }
 function renderSlide(i, animate) {
   const st = $('#stage');
@@ -949,6 +1046,7 @@ function renderSlide(i, animate) {
   if (!el) { el = document.createElement('section'); el.className = 'slide'; el.id = SLIDES[i].id; el.setAttribute('aria-label', SLIDES[i].title); st.appendChild(el); }
   const scrolls = $$('.scroll', el).map((s) => s.scrollTop);
   el.innerHTML = RENDER[i]();
+  $$('img[data-mepimg]', el).forEach((im) => { const x = mepSheets().find((y) => y.id === im.dataset.mepimg); if (x) im.src = im.dataset.thumb ? x.thumb || x.src : x.src; });
   $$('.scroll', el).forEach((s, k) => { if (scrolls[k]) s.scrollTop = scrolls[k]; });
   if (UI.ws !== 'All') {
     $$('.panel.C,.fwcol.C', el).forEach((p) => { if (UI.ws === 'Production') p.style.opacity = '.35'; });
@@ -956,7 +1054,7 @@ function renderSlide(i, animate) {
   }
   if (el.classList.contains('on')) { fitTitle(el); fitBoxes(el); }
   if (!animate) $$('.rise', el).forEach((r) => (r.style.animation = 'none'));
-  if (i === 8) requestAnimationFrame(() => requestAnimationFrame(() => drawLinks('9')));
+  if (i === 9) requestAnimationFrame(() => requestAnimationFrame(() => drawLinks('9')));
 }
 function fitTitle(el) {
   const tt = $('.stitle', el);
@@ -1004,7 +1102,7 @@ function renderChrome() {
   $('[data-act=next]').disabled = i === SLIDES.length - 1;
   const bc = $('#backchip');
   if (UI.back != null && UI.back !== i) { bc.classList.add('show'); bc.textContent = '↩ Back to ' + pad(UI.back + 1) + ' · ' + SLIDES[UI.back].short; } else bc.classList.remove('show');
-  const ranges = [[1, 2], [3, 4], [5, 6], [7, 9], [10, 11]];
+  const ranges = [[1, 2], [3, 5], [6, 7], [8, 10], [11, 12]];
   $('#wsnav').innerHTML = NAV.map((n, k) => `<button class="navbtn ${i >= ranges[k][0] && i <= ranges[k][1] ? 'on' : ''}" data-goto="${n.slide}" data-jump="1"><i style="background:${n.color}"></i><span>${esc(n.label)}</span></button>`).join('');
   $('#tbPeriod').textContent = monthLabel(R_month()) + ' report · ' + periodText();
   const sel = $('#monthSel');
@@ -1083,6 +1181,15 @@ function openDetail(spec) {
     const ex = execCounts()[id] || [];
     const names = { completed: 'Completed shoots this month', ongoing: 'Shoots ongoing today', upcoming: 'Upcoming shoots', resched: 'Rescheduled shoots' };
     openModal('Production execution', esc(names[id]), ex.length ? `<ul class="mlist">${ex.map((e) => `<li><a href="#" data-open="ev:${esc(e.id)}" style="color:#fff"><b>${esc(e.title)}</b></a> — ${esc(fmtRange(e.start, e.end))} ${evChip(e.status)} ${basisTag(e.basis)}</li>`).join('')}</ul>` : '<p>None recorded.</p>' + editBtn('calendar'));
+  } else if (type === 'mep') {
+    const x = (r.construction.mepItems || []).find((y) => y.id === id); if (!x) return;
+    const refs = mepRefSheets(x.ref);
+    openModal(mepDisc(x.disc).label + ' · placement to align with the architectural plans', esc(x.item || '(untitled)'), kv([
+      ['Room / floor', val(x.location, 'Location')], ['Drawing reference', x.ref ? esc(x.ref) : ph('Sheet')],
+      ['To align', x.align ? esc(x.align) : '—'], ['Status', mepStatChip(x.status)], ['Responsible', val(x.owner, 'Assign')],
+      ['Target date', x.target ? esc(fmtD(x.target, true)) : ph('Date')],
+      ['Agreed outcome', x.decision ? esc(x.decision) : ph('Not yet agreed — record it after the meeting')],
+    ]) + (refs.length ? `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">${refs.map((y) => `<button class="tbtn" data-mepzoom="${esc(y.id)}">View ${esc(y.code)}</button>`).join('')}</div>` : '') + editBtn('mep'));
   } else if (type === 'broll') {
     const b = r.production.broll; if (!b) return;
     openModal('Supporting footage', esc(b.title), kv([['Topic', esc(b.topic)], ['Date', esc(fmtD(b.date, true))], ['Status', evChip(b.status)], ['Basis', basisTag(b.basis) + ' ' + srcTag(b.src)], ['Location', esc(b.location || '')]]));
@@ -1112,6 +1219,7 @@ const LISTS = {
   alerts: { path: 'integration.alerts', title: 'C · Production alerts (PM-entered)', hint: 'AUTO alerts are generated from the dates already in the deck and cannot be edited here; add your own coordination alerts below.', fields: [['issue', 'Issue / upcoming requirement', 'text', 'wall'], ['workstream', 'Related workstream', sel(['Construction', 'Production', 'Integrated'].map((x) => [x, x]))], ['severity', 'Severity', SEVSEL], ['action', 'Required action', 'text', 'wall'], ['owner', 'Responsible person', 'text'], ['target', 'Target date', 'date'], ['status', 'Current status', STATSEL]], defaults: { workstream: 'Integrated', severity: 'Medium', status: 'Open' } },
   risks: { path: 'risks', title: 'Risk & issue register', fields: [['issue', 'Issue', 'text', 'wall'], ['area', 'Area', sel(['Construction', 'Production', 'Integrated'].map((x) => [x, x]))], ['category', 'Category', 'text'], ['impact', 'Impact', 'textarea', 'wall'], ['owner', 'Owner', 'text'], ['target', 'Target date', 'date'], ['action', 'Required action', 'text', 'wall'], ['severity', 'Severity', SEVSEL], ['status', 'Status', STATSEL]], defaults: { area: 'Construction', severity: 'Medium', status: 'Open' } },
   decisions: { path: 'decisions', title: 'Decisions required from stakeholders', hint: 'Only decisions that genuinely require client, director or management approval.', fields: [['decision', 'Decision needed', 'text', 'wall'], ['from', 'From', sel(['Client', 'Director', 'Management'].map((x) => [x, x]))], ['needBy', 'Needed by', 'date'], ['context', 'Context / options', 'textarea', 'wall'], ['status', 'Status', sel(['Awaiting decision', 'Decided', 'Deferred'].map((x) => [x, x]))]], defaults: { from: 'Client', status: 'Awaiting decision' } },
+  mepItems: { path: 'construction.mepItems', title: 'MEP placement items for alignment', hint: 'Fixtures and equipment whose placement is to be aligned with the architectural plans at the design meeting. "Drawing reference" uses the sheet codes (e.g. ME-2, EE-3, P-2) so the slide can open the sheet. Fill in "Agreed outcome" only once it is agreed.', fields: [['item', 'Fixture / equipment', 'text', 'wall'], ['disc', 'Discipline', sel([['M', 'Mechanical'], ['P', 'Plumbing'], ['E', 'Electrical']])], ['location', 'Room / floor', 'text'], ['ref', 'Drawing reference', 'text'], ['align', 'What to align with the architectural plans', 'textarea', 'wall'], ['status', 'Status', sel(Object.keys(MEPSTAT).map((x) => [x, x]))], ['owner', 'Responsible', 'text'], ['target', 'Target date', 'date'], ['decision', 'Agreed outcome (after the meeting)', 'textarea', 'wall']], defaults: { disc: 'M', status: 'For alignment' } },
   outC: { path: 'outlook.construction', title: 'Construction priorities (next month)', fields: [['text', 'Priority', 'text', 'wall'], ['cat', 'Group', sel(['Target milestone', 'Critical activity', 'Upcoming approval', 'Required coordination', 'Expected accomplishment'].map((x) => [x, x]))], ['date', 'Date', 'date'], ['owner', 'Owner', 'text'], ['basis', 'Basis', BSEL]], defaults: { cat: 'Target milestone', basis: 'Projected' } },
   outP: { path: 'outlook.production', title: 'Production priorities (next month)', fields: [['text', 'Priority', 'text', 'wall'], ['cat', 'Group', sel(['Target episode', 'Shooting schedule', 'Cast coordination', 'Upcoming event', 'Expected deliverable'].map((x) => [x, x]))], ['date', 'Date', 'date'], ['owner', 'Owner', 'text'], ['basis', 'Basis', BSEL]], defaults: { cat: 'Target episode', basis: 'Tentative' } },
   top5: { path: 'outlook.top5', title: 'Top 5 priorities (in rank order)', hint: 'Use ↑ ↓ to rank by urgency, impact and dependencies. Only the first five are shown.', fields: [['title', 'Priority', 'text', 'wall'], ['workstream', 'Workstream', sel(['Construction', 'Production', 'Integrated'].map((x) => [x, x]))], ['owner', 'Owner', 'text'], ['why', 'Why it matters', 'text', 'wall']], defaults: { workstream: 'Integrated' } },
@@ -1121,10 +1229,10 @@ const LISTS = {
   clCommit: { path: 'closing.commitments', title: 'Stakeholder commitments', fields: [['who', 'Stakeholder', 'text'], ['commitment', 'Commitment', 'text', 'w2']] },
 };
 const TABS = [
-  ['info', 'Project info'], ['overview', 'Overview & health'], ['construction', 'Construction A–C'], ['milestones', 'Milestones'], ['concerns', 'Concerns'], ['lookahead', 'Look-ahead'],
+  ['info', 'Project info'], ['overview', 'Overview & health'], ['construction', 'Construction A–C'], ['milestones', 'Milestones'], ['concerns', 'Concerns'], ['lookahead', 'Look-ahead'], ['mep', 'MEP alignment'],
   ['prodprep', 'Production'], ['episodes', 'Episodes'], ['calendar', 'Calendar'], ['integration', 'Integration'], ['alerts', 'Alerts'], ['risks', 'Risks'], ['decisions', 'Decisions'], ['outlook', 'Outlook'], ['closing', 'Closing'], ['history', 'History & files'],
 ];
-const TAB_LISTS = { construction: ['accomplishments', 'ongoing', 'pending'], milestones: ['milestones'], concerns: ['concerns'], lookahead: ['lookahead'], prodprep: ['prodprep'], calendar: ['calendar'], integration: ['timeSensitive', 'flexible'], alerts: ['alerts'], risks: ['risks'], decisions: ['decisions'], outlook: ['outC', 'outP', 'top5'], closing: ['clAcc', 'clShared', 'clNext', 'clCommit'] };
+const TAB_LISTS = { construction: ['accomplishments', 'ongoing', 'pending'], milestones: ['milestones'], concerns: ['concerns'], lookahead: ['lookahead'], mep: ['mepItems'], prodprep: ['prodprep'], calendar: ['calendar'], integration: ['timeSensitive', 'flexible'], alerts: ['alerts'], risks: ['risks'], decisions: ['decisions'], outlook: ['outC', 'outP', 'top5'], closing: ['clAcc', 'clShared', 'clNext', 'clCommit'] };
 let calEditFilter = { layer: 'all', month: 'all' };
 let lastAdded = null;
 
@@ -1169,6 +1277,7 @@ function drawerBody(tab) {
   if (TAB_LISTS[tab]) {
     let pre = '';
     if (tab === 'construction') pre = `<div class="dsec"><h3>Construction status</h3><div class="frow" style="--cols:3">${single('construction.status', 'Overall construction status', HSEL)}${single('construction.phase', 'Current construction phase', 'text', 'w2')}${single('construction.progressActual', 'Actual progress % (optional)', 'number')}${single('construction.progressPlanned', 'Planned progress % (optional)', 'number')}${single('construction.progressAsOf', 'Progress as of', 'date')}${single('construction.summary', 'Construction summary (overview slide)', 'textarea', 'wall')}</div><p class="hint">Progress is never estimated: the overview shows a percentage only when you enter the actual figure.</p></div>`;
+    if (tab === 'mep') pre = `<div class="dsec"><h3>Design alignment meeting</h3><p class="hint">The drawing sheets themselves are embedded when the deck is built (src/mep/). Enter the meeting date only once it is set.</p><div class="frow" style="--cols:2">${single('construction.mepMeeting', 'Meeting date', 'date')}${single('construction.mepAttendees', 'Attendees', 'text')}</div></div>`;
     if (tab === 'prodprep') pre = `<div class="dsec"><h3>Production status</h3><div class="frow" style="--cols:3">${single('production.status', 'Overall production status', HSEL)}${single('production.summary', 'Production summary (overview slide)', 'textarea', 'wall')}</div></div>`;
     return pre + TAB_LISTS[tab].map(listEditor).join('');
   }
@@ -1258,6 +1367,7 @@ function startNewMonth(ym) {
   n.construction.concerns = prev.construction.concerns.filter((x) => isOpen(x.status));
   n.construction.ongoing = prev.construction.ongoing.map((x) => Object.assign(x, { basis: x.basis === 'Actual' ? 'Pending' : x.basis }));
   n.construction.lookahead = [];
+  n.construction.mepMeeting = ''; n.construction.mepAttendees = '';
   n.integration.alerts = prev.integration.alerts.filter((x) => isOpen(x.status));
   n.risks = prev.risks.filter((x) => isOpen(x.status));
   n.decisions = prev.decisions.filter((x) => isOpen(x.status));
@@ -1362,7 +1472,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 /* 14. Events                                                          */
 /* ------------------------------------------------------------------ */
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-act],[data-goto],[data-go],[data-open],[data-tab],[data-epf],[data-st7],[data-cal],[data-layer],[data-tsf],[data-rarea],[data-rstat],[data-add],[data-del],[data-move],[data-verify],[data-openmonth],[data-delmonth],[data-fmonth],[data-fws],[data-fbasis]');
+  const t = e.target.closest('[data-act],[data-goto],[data-go],[data-open],[data-tab],[data-epf],[data-st7],[data-cal],[data-layer],[data-tsf],[data-rarea],[data-rstat],[data-add],[data-del],[data-move],[data-verify],[data-openmonth],[data-delmonth],[data-fmonth],[data-fws],[data-fbasis],[data-mepd],[data-mepsheet],[data-mepzoom]');
   if (!t) {
     if (!e.target.closest('#filters') && !e.target.closest('[data-act=filters]')) $('#filters').classList.remove('show');
     return;
@@ -1391,6 +1501,9 @@ document.addEventListener('click', (e) => {
   }
   if (d.goto != null) { $('#sorter').classList.remove('show'); if (!$('#drawer').classList.contains('show') && !$('#modal').classList.contains('show')) $('#scrim').classList.remove('show'); go(+d.goto, { jump: !!d.jump }); return; }
   if (d.go != null && !e.target.closest('.pencil')) { go(+d.go, { jump: true }); return; }
+  if (d.mepzoom) { openSheet(d.mepzoom); return; }
+  if (d.mepd) { UI.mepDisc = d.mepd; if (!mepShown().some((x) => x.id === UI.mepSheet)) UI.mepSheet = null; renderSlide(UI.slide); fitBoxes(document.getElementById(SLIDES[UI.slide].id)); return; }
+  if (d.mepsheet) { UI.mepSheet = d.mepsheet; renderSlide(UI.slide); return; }
   if (d.open) { openDetail(d.open); return; }
   if (d.tab && t.closest('#dtabs')) { openDrawer(d.tab); return; }
   if (d.epf) { UI.epFilter = d.epf; renderSlide(UI.slide); return; }
@@ -1423,10 +1536,39 @@ $('#dbody').addEventListener('input', onFieldInput);
 $('#dbody').addEventListener('change', (e) => { if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox' || e.target.type === 'date') onFieldInput(e); });
 $('#monthSel').addEventListener('change', (e) => { STORE.activeMonth = e.target.value; touch(); renderEverything(); });
 $('#importFile').addEventListener('change', (e) => { if (e.target.files[0]) doImport(e.target.files[0]); e.target.value = ''; });
-$('#stage').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.go) { e.preventDefault(); go(+e.target.dataset.go, { jump: true }); } });
+$('#stage').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.go) { e.preventDefault(); go(+e.target.dataset.go, { jump: true }); }
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && (e.target.dataset.mepzoom || e.target.dataset.open)) { e.preventDefault(); e.stopPropagation(); if (e.target.dataset.mepzoom) openSheet(e.target.dataset.mepzoom); else openDetail(e.target.dataset.open); }
+});
+$('#mepbox').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lb]'); if (!b) return;
+  const a = b.dataset.lb;
+  if (a === 'close') closeSheet(); else if (a === 'prev') lbStep(-1); else if (a === 'next') lbStep(1);
+  else if (a === 'in') lbZoom(1.4); else if (a === 'out') lbZoom(1 / 1.4); else if (a === 'fit') lbFit();
+});
+$('#mepbox').addEventListener('wheel', (e) => {
+  const a = e.target.closest('.lbarea'); if (!a) return;
+  e.preventDefault();
+  const r = a.getBoundingClientRect();
+  lbZoom(Math.exp(-e.deltaY * 0.0016), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+$('#mepbox').addEventListener('pointerdown', (e) => {
+  const a = e.target.closest('.lbarea'); if (!a) return;
+  LB.drag = { x: e.clientX - LB.x, y: e.clientY - LB.y }; a.setPointerCapture(e.pointerId); a.classList.add('drag');
+});
+$('#mepbox').addEventListener('pointermove', (e) => { if (!LB.drag) return; LB.x = e.clientX - LB.drag.x; LB.y = e.clientY - LB.drag.y; lbApply(); });
+const lbUp = () => { LB.drag = null; const a = $('#mepbox .lbarea'); if (a) a.classList.remove('drag'); };
+$('#mepbox').addEventListener('pointerup', lbUp);
+$('#mepbox').addEventListener('pointercancel', lbUp);
+$('#mepbox').addEventListener('dblclick', (e) => { const a = e.target.closest('.lbarea'); if (!a) return; const r = a.getBoundingClientRect(); lbZoom(2, e.clientX - r.left, e.clientY - r.top); });
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input,textarea,select')) return;
   const k = e.key;
+  if ($('#mepbox').classList.contains('show')) {
+    if (k === 'Escape') closeSheet(); else if (k === 'ArrowRight' || k === 'PageDown') lbStep(1); else if (k === 'ArrowLeft' || k === 'PageUp') lbStep(-1);
+    else if (k === '+' || k === '=') lbZoom(1.4); else if (k === '-' || k === '_') lbZoom(1 / 1.4); else if (k === '0') lbFit();
+    e.preventDefault(); return;
+  }
   if ($('#drawer').classList.contains('show')) { if (k === 'Escape') closeDrawer(); return; }
   if ($('#modal').classList.contains('show')) { if (k === 'Escape') closeModal(); return; }
   if ($('#sorter').classList.contains('show')) { if (k === 'Escape' || k === 'g' || k === 'G') { $('#sorter').classList.remove('show'); $('#scrim').classList.remove('show'); } return; }
@@ -1444,7 +1586,7 @@ document.addEventListener('keydown', (e) => {
 let tx = null;
 $('#viewport').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
 $('#viewport').addEventListener('touchend', (e) => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) go(UI.slide + (dx < 0 ? 1 : -1)); tx = null; });
-window.addEventListener('resize', fit);
+window.addEventListener('resize', () => { fit(); if (LB.id) lbFit(); });
 document.addEventListener('fullscreenchange', () => { setPresent(!!document.fullscreenElement); });
 
 /* ------------------------------------------------------------------ */
@@ -1463,5 +1605,5 @@ if (window.claude && typeof window.claude.use === 'function') {
   window.claude.use('artifact').then((ns) => { artifactNS = ns || null; }).catch(() => { artifactNS = null; });
   window.claude.use('downloads').then((ns) => { downloadsNS = ns || null; }).catch(() => { downloadsNS = null; });
 }
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (UI.slide === 8) drawLinks('9'); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (UI.slide === 9) drawLinks('9'); });
 })();
