@@ -12,6 +12,7 @@
 import type { ProjectReport, ReportNarrative } from '../types/index.ts';
 import type { NarrativeReport, NarrativeVersion, SectionKey } from './narrative.ts';
 import { monthlyReportId, weeklyReportId, type ReportContent } from './reports.ts';
+import { fmtRange, monthLabel } from './dates.ts';
 
 /** Weekly and monthly reports carry the data tables, are frozen on approval and can be published. */
 export const hasDataTables = (r: Pick<NarrativeReport, 'type'>) => r.type === 'weekly' || r.type === 'monthly';
@@ -22,6 +23,16 @@ export const hasDataTables = (r: Pick<NarrativeReport, 'type'>) => r.type === 'w
  * published from the earlier format instead of showing the period twice.
  */
 export const portalReportId = (r: Pick<NarrativeReport, 'type' | 'periodStart'>) => (r.type === 'monthly' ? monthlyReportId(r.periodStart) : weeklyReportId(r.periodStart));
+
+/**
+ * Title as shown on the client portal and in exports: the report title with its
+ * period ("Monthly Construction Progress Report — November 2026"), as the
+ * earlier format did, unless the title already names the period.
+ */
+export function titleWithPeriod(r: Pick<NarrativeReport, 'type' | 'title' | 'periodStart' | 'periodEnd'>): string {
+  const period = r.type === 'monthly' ? monthLabel(r.periodStart.slice(0, 7)) : fmtRange(r.periodStart, r.periodEnd);
+  return r.title.includes(period) ? r.title : `${r.title} — ${period}`;
+}
 
 const text = (r: NarrativeReport, k: SectionKey) => (r.sections.find((s) => s.key === k)?.text || '').trim();
 
@@ -44,7 +55,7 @@ export function asProjectReport(r: NarrativeReport, data: ReportContent | undefi
     type: r.type === 'monthly' ? 'monthly' : 'weekly',
     periodStart: r.periodStart,
     periodEnd: r.periodEnd,
-    title: r.title,
+    title: titleWithPeriod(r),
     status: r.publishedAt ? 'published' : r.status === 'final' || r.status === 'approved' ? 'approved' : r.status === 'review' ? 'review' : 'draft',
     narrative: reportNarrativeOf(r),
     frozen: data,

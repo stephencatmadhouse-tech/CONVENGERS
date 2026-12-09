@@ -52,7 +52,7 @@ import { plural } from '../utils/plural.ts';
 import { useReportContent, ReportDocument, LegacyReport } from './Reports.tsx';
 import { EarlierReports, ProgressHistory } from './Archive.tsx';
 import { reportToCsv, type ReportContent } from '../domain/reports.ts';
-import { asProjectReport, hasDataTables, portalReportId, reviseReport } from '../domain/reportRecords.ts';
+import { asProjectReport, hasDataTables, portalReportId, reviseReport, titleWithPeriod } from '../domain/reportRecords.ts';
 import { sanitizeReport } from '../domain/portal.ts';
 import { portalStore } from '../firebase/opsStores.ts';
 import { downloadFile } from './ui.tsx';
@@ -478,7 +478,7 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
       await portalStore.put({
         id: portalReportId(r),
         kind: 'report',
-        title: r.title,
+        title: titleWithPeriod(r),
         publishedAt: at,
         publishedBy: user.name,
         periodStart: r.periodStart,
@@ -509,7 +509,7 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
   const versions = r.versions || [];
   const shownVersion = viewVersion !== null ? versions[viewVersion] : undefined;
   const tableContent = (shownVersion ? (shownVersion.data as ReportContent | undefined) : frozen || live.content) || null;
-  const exportCsv = () => tableContent && downloadFile(`${r.reference}.csv`, reportToCsv(tableContent, r.title), 'text/csv;charset=utf-8');
+  const exportCsv = () => tableContent && downloadFile(`${r.reference}.csv`, reportToCsv(tableContent, titleWithPeriod(r)), 'text/csv;charset=utf-8');
 
   const exportPdf = async () => {
     setBusy('pdf');

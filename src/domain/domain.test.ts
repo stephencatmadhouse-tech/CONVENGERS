@@ -695,7 +695,7 @@ test('the project calendar carries manpower plans and the workstream/status of t
 });
 
 // ---------------- One report system: weekly / monthly reports carry the data tables ----------------
-import { asProjectReport, hasDataTables, portalReportId, reportNarrativeOf, reviseReport } from './reportRecords.ts';
+import { asProjectReport, hasDataTables, portalReportId, reportNarrativeOf, reviseReport, titleWithPeriod } from './reportRecords.ts';
 
 const nr = (over: Record<string, unknown> = {}) =>
   ({
@@ -737,6 +737,10 @@ test('weekly and monthly reports publish to the same portal record as the earlie
   assert.equal(reportNarrativeOf(nr()).executiveSummary, 'Episodes 1-5 completed.');
   assert.equal(reportNarrativeOf(nr()).construction, 'Ground floor slab poured.');
   assert.equal(asProjectReport(nr({ publishedAt: undefined })).status, 'approved');
+  // the portal / export title names the period once
+  assert.equal(titleWithPeriod(nr({ title: 'Monthly Construction Progress Report' })), 'Monthly Construction Progress Report — November 2026');
+  assert.equal(titleWithPeriod(nr()), 'Monthly Narrative Report — November 2026');
+  assert.match(titleWithPeriod(nr({ type: 'weekly', title: 'Weekly Accomplishment Report', periodStart: '2026-11-16', periodEnd: '2026-11-22' })), /^Weekly Accomplishment Report — Nov/);
 });
 
 test('revising an approved report keeps the approved version and reopens a draft without its approval', () => {

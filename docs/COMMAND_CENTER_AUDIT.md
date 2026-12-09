@@ -386,3 +386,5 @@ Weekly & Monthly Reports and Narrative Reports were two systems for the same wee
 | A saved earlier-format report (`#/reports/monthly/id=M-2026-11`) | Opens read-only at `#/narrative/archive/legacy=M-2026-11`, linked to the report of the same period in Reports |
 
 Earlier-format reports (`reports` collection) are kept unchanged. Publishing a period from Reports writes to the same portal record (`W-…` / `M-…`), so the client portal never shows a period twice; the earlier record is archived (kept). Dashboard, Analytics, Notifications and Client Portal Management link to the report in Reports.
+
+Checks for both changes: type check; 100 / 100 unit tests; 234 / 234 security-rules tests; browser suites 254 / 254 (core workflow 19, daily → weekly → monthly 10, publishing 3, notifications 4, daily update 7, narrative reports 17, 3D journey 16, production alignment 19, production calendar 11, educational content 12, Command Center 17, client portal 18, notices 6, module workflows 20 + 3 + 2, navigation 24, one report system 15), no page errors.
