@@ -644,10 +644,10 @@ test('old addresses of merged sections open the section that now holds the featu
   assert.deepEqual(r('#/production'), { section: 'prodcal', tab: 'calendar', param: undefined });
   assert.deepEqual(r('#/production/calendar'), { section: 'overview', tab: 'deck', param: 'production' });
   assert.deepEqual(r('#/production/episodes'), { section: 'palign', tab: 'episodes', param: undefined });
-  assert.deepEqual(r('#/production/alignment'), { section: 'palign', tab: 'dashboard', param: undefined });
+  assert.deepEqual(r('#/production/alignment'), { section: 'palign', tab: 'shoots', param: undefined });
   assert.deepEqual(r('#/milestones'), { section: 'tracker', tab: 'milestones', param: undefined });
   assert.deepEqual(r('#/schedule/forecast'), { section: 'analytics', tab: 'forecast', param: undefined });
-  assert.deepEqual(r('#/schedule/alignment'), { section: 'palign', tab: 'dashboard', param: undefined });
+  assert.deepEqual(r('#/schedule/alignment'), { section: 'palign', tab: 'shoots', param: undefined });
   assert.deepEqual(r('#/analytics/forecast'), { section: 'analytics', tab: 'forecast', param: undefined });
   assert.deepEqual(r('#/sync'), { section: 'settings', tab: 'sync', param: undefined });
   // Current addresses are unchanged, parameters kept

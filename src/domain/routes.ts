@@ -38,11 +38,11 @@ export const REDIRECTS: Record<string, string> = {
   'construction/manpower': 'calendar/manpower',
   production: 'prodcal/calendar',
   'production/episodes': 'palign/episodes',
-  'production/alignment': 'palign/dashboard',
+  'production/alignment': 'palign/shoots',
   milestones: 'tracker/milestones',
   schedule: 'analytics/forecast',
   'schedule/forecast': 'analytics/forecast',
-  'schedule/alignment': 'palign/dashboard',
+  'schedule/alignment': 'palign/shoots',
   sync: 'settings/sync',
 };
 

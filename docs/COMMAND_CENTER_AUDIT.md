@@ -348,7 +348,7 @@ Sidebar now (21 sections in 7 groups):
 |---|---|
 | Overview | **Dashboard** (Command Center · Executive overview · Project health · Milestone analysis · Team / contractor performance), Notifications |
 | Construction | Master Project Tracker (Activity register · Milestone monitoring), Gantt & Timeline, Project Calendar (Agenda · Month · Week · Day · Manpower & deliveries), Daily Construction Report, Procurement & Materials |
-| Production | Production & Content Calendar, Production Alignment (Dashboard · Episodes · Revision History), Educational Content |
+| Production | Production & Content Calendar, Production Alignment (Dashboard · Episodes · Shoots vs construction · Revision History), Educational Content |
 | Monitoring | Performance & Forecast (Project performance · Forecast & outlook), Issues & Accountability |
 | Reports & Documents | Weekly & Monthly Reports, Narrative Reports, Document Repository, Project Records Archive, Project Presentation |
 | Client Experience | Client Portal Management, 3D Construction Journey (+ Client Portal Preview) |
@@ -364,7 +364,7 @@ What moved where:
 | Construction Management › Ground / Second / Third floor, Concrete pours; Tracker › Upcoming activities board; Gantt › Master timeline slide; Production Monitoring › Production calendar slide | Project Presentation › Full presentation deck | Old addresses open the deck scrolled to that slide (`#/overview/deck/gf` …). The slides are unchanged and still editable there. |
 | Production Monitoring › Production calendar (slide with **+ Add episode** and **Manage characters**) | Production Alignment › Episodes | New **episode records bar**: *New episode* (Administrator), *Edit episode record…* (Project Manager) with delete (Administrator, confirmed), and *Manage characters* (add / rename: Project Manager; remove: Administrator). The same app handlers and server rules as before. |
 | Production Monitoring › Episodes table | Production Alignment › Episodes | |
-| Production Monitoring › Schedule alignment; Schedule Monitoring › Production & Construction Alignment | Production Alignment › Dashboard | Both showed the same alignment component. |
+| Production Monitoring › Schedule alignment; Schedule Monitoring › Production & Construction Alignment | Production Alignment › Shoots vs construction | Both showed the same view: each shoot window against the construction schedule (linked and overlapping scope, coordination alerts, episode status, location and director). Its unified calendar is the Project Calendar, linked from the tab. |
 | Schedule Monitoring › Forecast & Outlook | Performance & Forecast › Forecast & outlook | |
 | Milestone Monitoring | Master Project Tracker › Milestone monitoring | |
 | Database Synchronization | Data & Settings › Database synchronization | |

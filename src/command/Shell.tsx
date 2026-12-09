@@ -63,6 +63,7 @@ import { RolesPermissions, SyncPanel } from './SystemAdmin.tsx';
 import { DailyReports } from './DailyReport.tsx';
 import { NarrativeReports } from './Narrative.tsx';
 import { ProductionCalendarAdmin } from './ProductionCalendarAdmin.tsx';
+import { AlignmentView } from './ScheduleAlignment.tsx';
 import { ProductionAlignmentAdmin, ProductionPortalSync } from './ProductionAlignmentAdmin.tsx';
 import { EducationalContent } from './EducationalContent.tsx';
 
@@ -181,6 +182,7 @@ const RAW_SECTIONS: Section[] = [
     tabs: [
       { id: 'dashboard', label: 'Dashboard' },
       { id: 'episodes', label: 'Episodes' },
+      { id: 'shoots', label: 'Shoots vs construction' },
       { id: 'history', label: 'Revision History' },
     ],
   },
@@ -440,6 +442,7 @@ export function renderSectionBody(
       case 'edu':
         return <EducationalContent key={tab?.id} tab={tab?.id} param={route.param} />;
       case 'palign':
+        if (tab?.id === 'shoots') return <AlignmentView />;
         return <ProductionAlignmentAdmin key={tab?.id} tab={tab?.id} param={route.param} />;
       case 'narrative':
         return <NarrativeReports key={`${tab?.id}:${route.param || ''}`} tab={tab?.id} param={route.param} />;
