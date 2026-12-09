@@ -44,6 +44,11 @@ export const REDIRECTS: Record<string, string> = {
   'schedule/forecast': 'analytics/forecast',
   'schedule/alignment': 'palign/shoots',
   sync: 'settings/sync',
+  reports: 'narrative/generate',
+  'reports/weekly': 'narrative/generate',
+  'reports/monthly': 'narrative/generate',
+  'reports/summary': 'narrative/summary',
+  archive: 'narrative/archive',
 };
 
 export function resolveRoute(hash: string, sections: string[]): Route {
@@ -52,6 +57,9 @@ export function resolveRoute(hash: string, sections: string[]): Route {
   const param = rest.join('/') || undefined;
   const two = tab ? `${section}/${tab}` : section;
   if (SLIDE_TABS[two]) return { section: 'overview', tab: 'deck', param: SLIDE_TABS[two] };
+  // A report in the earlier Weekly & Monthly Reports format opens read-only in the Report Archive
+  const legacyId = /^id=([WM]-[0-9-]+)$/.exec(param || '');
+  if (section === 'reports' && (tab === 'weekly' || tab === 'monthly') && legacyId) return { section: 'narrative', tab: 'archive', param: `legacy=${legacyId[1]}` };
   const known = sections.includes(section);
   // A section/tab match keeps the parameters; a section-only match (removed section) drops its old tab
   const to = REDIRECTS[two] || (!known ? REDIRECTS[section] : undefined);

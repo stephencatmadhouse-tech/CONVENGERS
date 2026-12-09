@@ -628,7 +628,7 @@ test('monthly report: completed episodes, episodes rescheduled out of the month,
 // ---------------- Navigation cleanup: merged sections keep their old addresses ----------------
 import { resolveRoute } from './routes.ts';
 
-const NAV = ['command', 'notifications', 'tracker', 'timeline', 'calendar', 'site', 'procurement', 'prodcal', 'palign', 'edu', 'analytics', 'issues', 'reports', 'narrative', 'documents', 'archive', 'overview', 'publishing', 'journey', 'roles', 'settings'];
+const NAV = ['command', 'notifications', 'tracker', 'timeline', 'calendar', 'site', 'procurement', 'prodcal', 'palign', 'edu', 'analytics', 'issues', 'narrative', 'documents', 'overview', 'publishing', 'journey', 'roles', 'settings'];
 
 test('old addresses of merged sections open the section that now holds the feature', () => {
   const r = (h: string) => resolveRoute(h, NAV);
@@ -650,6 +650,13 @@ test('old addresses of merged sections open the section that now holds the featu
   assert.deepEqual(r('#/schedule/alignment'), { section: 'palign', tab: 'shoots', param: undefined });
   assert.deepEqual(r('#/analytics/forecast'), { section: 'analytics', tab: 'forecast', param: undefined });
   assert.deepEqual(r('#/sync'), { section: 'settings', tab: 'sync', param: undefined });
+  // One report system: the former Weekly & Monthly Reports and Project Records Archive
+  assert.deepEqual(r('#/reports'), { section: 'narrative', tab: 'generate', param: undefined });
+  assert.deepEqual(r('#/reports/monthly'), { section: 'narrative', tab: 'generate', param: undefined });
+  assert.deepEqual(r('#/reports/summary'), { section: 'narrative', tab: 'summary', param: undefined });
+  assert.deepEqual(r('#/archive'), { section: 'narrative', tab: 'archive', param: undefined });
+  assert.deepEqual(r('#/reports/monthly/id=M-2026-11'), { section: 'narrative', tab: 'archive', param: 'legacy=M-2026-11' });
+  assert.deepEqual(r('#/reports/weekly/id=W-2026-11-16'), { section: 'narrative', tab: 'archive', param: 'legacy=W-2026-11-16' });
   // Current addresses are unchanged, parameters kept
   assert.deepEqual(r('#/tracker/register/status=Ongoing'), { section: 'tracker', tab: 'register', param: 'status=Ongoing' });
   assert.deepEqual(r('#/calendar/day/2026-11-30'), { section: 'calendar', tab: 'day', param: '2026-11-30' });
@@ -660,7 +667,7 @@ test('old addresses of merged sections open the section that now holds the featu
 });
 
 test('every redirect target and the landing page of each role is a current section', () => {
-  for (const h of ['executive', 'construction', 'production', 'milestones', 'schedule', 'sync', 'construction/3f', 'executive/team']) assert.ok(NAV.includes(resolveRoute(h, NAV).section), h);
+  for (const h of ['executive', 'construction', 'production', 'milestones', 'schedule', 'sync', 'construction/3f', 'executive/team', 'reports', 'reports/weekly', 'archive']) assert.ok(NAV.includes(resolveRoute(h, NAV).section), h);
   for (const role of ['admin', 'director', 'manager', 'construction_manager', 'engineer', 'quality', 'production', 'staff', 'viewer'] as const) {
     const home = landingModule(role);
     assert.ok(NAV.includes(home), `${role} lands on ${home}`);
@@ -685,4 +692,69 @@ test('the project calendar carries manpower plans and the workstream/status of t
   assert.match(mp[0].sub, /Crew A/);
   const act = items.find((i) => i.activityId && i.type !== 'Manpower');
   assert.ok(act?.workstream && act.status, 'register items carry workstream and status for the filters');
+});
+
+// ---------------- One report system: weekly / monthly reports carry the data tables ----------------
+import { asProjectReport, hasDataTables, portalReportId, reportNarrativeOf, reviseReport } from './reportRecords.ts';
+
+const nr = (over: Record<string, unknown> = {}) =>
+  ({
+    id: 'NR-M-2026-11',
+    type: 'monthly',
+    periodStart: '2026-11-01',
+    periodEnd: '2026-11-30',
+    title: 'Monthly Narrative Report — November 2026',
+    status: 'approved',
+    sections: [
+      { key: 'summary', title: 'Summary', text: 'Episodes 1-5 completed.' },
+      { key: 'accomplishments', title: 'Accomplishments', text: 'Ground floor slab poured.' },
+      { key: 'nextPlan', title: 'Next', text: 'Second floor columns.' },
+    ],
+    figures: { a: 1 },
+    data: { frozenAt: '2026-12-01' },
+    approvedBy: 'PM',
+    approvedAt: '2026-12-01T00:00:00Z',
+    publishedAt: '2026-12-02T00:00:00Z',
+    publishedBy: 'PM',
+    reviewedBy: 'PM',
+    revisions: [],
+    createdAt: '2026-12-01T00:00:00Z',
+    preparedBy: 'Staff',
+    updatedAt: '2026-12-02T00:00:00Z',
+    updatedBy: 'PM',
+    ...over,
+  }) as any;
+
+test('weekly and monthly reports publish to the same portal record as the earlier format', () => {
+  assert.equal(portalReportId(nr()), 'M-2026-11');
+  assert.equal(portalReportId(nr({ type: 'weekly', periodStart: '2026-11-16' })), 'W-2026-11-16');
+  assert.ok(hasDataTables(nr()) && hasDataTables(nr({ type: 'weekly' })));
+  assert.ok(!hasDataTables(nr({ type: 'daily' })));
+  const p = asProjectReport(nr());
+  assert.equal(p.id, 'M-2026-11');
+  assert.equal(p.status, 'published');
+  assert.deepEqual(p.frozen, { frozenAt: '2026-12-01' });
+  assert.equal(reportNarrativeOf(nr()).executiveSummary, 'Episodes 1-5 completed.');
+  assert.equal(reportNarrativeOf(nr()).construction, 'Ground floor slab poured.');
+  assert.equal(asProjectReport(nr({ publishedAt: undefined })).status, 'approved');
+});
+
+test('revising an approved report keeps the approved version and reopens a draft without its approval', () => {
+  const r = reviseReport(nr(), 'PM', ' Episode 6 date corrected ', '2026-12-05T00:00:00Z');
+  assert.equal(r.status, 'draft');
+  assert.equal(r.versions!.length, 1);
+  const v = r.versions![0];
+  assert.equal(v.version, 1);
+  assert.equal(v.reason, 'Episode 6 date corrected');
+  assert.deepEqual(v.data, { frozenAt: '2026-12-01' });
+  assert.equal(v.approvedBy, 'PM');
+  assert.equal(v.publishedAt, '2026-12-02T00:00:00Z');
+  for (const k of ['data', 'approvedBy', 'approvedAt', 'publishedAt', 'publishedBy', 'reviewedBy']) assert.ok(!(k in r), k);
+  assert.deepEqual(r.sections, nr().sections, 'text is kept for editing');
+  assert.equal(r.revisions.length, 1);
+  assert.throws(() => reviseReport(nr({ status: 'draft' }), 'PM', 'x', 'now'));
+  assert.throws(() => reviseReport(nr(), 'PM', '   ', 'now'));
+  const again = reviseReport({ ...r, status: 'approved', data: { frozenAt: '2026-12-06' } }, 'PM', 'second', 'later');
+  assert.equal(again.versions!.length, 2);
+  assert.equal(again.versions![1].version, 2);
 });

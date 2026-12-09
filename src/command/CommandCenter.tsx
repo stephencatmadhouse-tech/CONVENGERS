@@ -53,11 +53,11 @@ import { useStore } from '../firebase/useStore.ts';
 import { isDeliveryLate } from './Operations.tsx';
 import { plural } from '../utils/plural.ts';
 import { NarrativeDashboardCard } from './Narrative.tsx';
+import { useReportLink } from './Reports.tsx';
 import { PERIOD_LABEL, lookAhead, monthTicks, periodRange, phaseStatus, sCurve, timelinePos, timelineState, weeklyProgress, type PeriodFilter, type TimelineState } from '../domain/commandCenter.ts';
 import { Ring, SpiGauge, SCurveChart, WeeklyBars, C } from './ccCharts.tsx';
 import { driveFileUrl, openDriveFile } from '../drive/driveClient.ts';
 import { SecureImg } from '../drive/SecureMedia.tsx';
-import { weeklyReportId } from '../domain/reports.ts';
 import { DR_STATUS_LABEL } from '../domain/dailyReport.ts';
 import { NARRATIVE_STATUS_LABEL } from '../domain/narrative.ts';
 import type { RegisterActivity } from '../domain/register.ts';
@@ -154,7 +154,7 @@ export const CommandCenter: React.FC = () => {
     { label: 'Add Milestone', icon: Flag, route: 'tracker/register/new-milestone', show: canEdit },
     { label: 'Report an Issue', icon: ShieldAlert, route: 'issues/log/new', show: canEdit },
     { label: 'Upload Progress Photos', icon: Camera, route: 'publishing/gallery/new', show: canEdit },
-    { label: 'Generate Weekly Report', icon: FileText, route: 'reports/weekly', show: true },
+    { label: 'Generate Weekly Report', icon: FileText, route: 'narrative/generate', show: true },
   ].filter((q) => q.show && canOpenModule(user.role, q.route.split('/')[0]));
 
   const healthRef = useRef<HTMLDivElement | null>(null);
@@ -411,6 +411,7 @@ const ExecutiveKpis: React.FC<{ criticalIssues: number; overdue: number; approva
 // =====================================================================
 const ProgressAnalytics: React.FC<{ period: PeriodFilter; range: { start: string; end: string } }> = ({ period, range }) => {
   const { metrics: m, register, snapshots, today, actions } = useCommand();
+  const reportLink = useReportLink();
   const [tab, setTab] = useState<'scurve' | 'weekly'>('scurve');
   const [openWs, setOpenWs] = useState<string | null>(null);
   const [week, setWeek] = useState<string | null>(null);
@@ -519,7 +520,7 @@ const ProgressAnalytics: React.FC<{ period: PeriodFilter; range: { start: string
                     <span>
                       Actual {selWeek.gain === null ? 'Not recorded' : `${selWeek.gain > 0 ? '+' : ''}${selWeek.gain} pts`} · planned +{selWeek.plannedGain} pts
                     </span>
-                    <button type="button" className="cv-linkbtn" onClick={() => actions.navigate(`reports/weekly/id=${weeklyReportId(selWeek.start)}`)}>
+                    <button type="button" className="cv-linkbtn" onClick={() => actions.navigate(reportLink('weekly', selWeek.start))}>
                       Open weekly report
                     </button>
                   </div>
@@ -841,7 +842,7 @@ const SiteDocs: React.FC<{ range: { start: string; end: string }; period: Period
   const dReps = daily.items.filter((d) => d.status !== 'draft' && inRange(d.date, range)).slice(0, 8);
   const weekly = [
     ...narr.items.filter((n) => n.type === 'weekly' && !n.subjectId).map((n) => ({ id: n.id, title: n.title, ref: n.reference, period: fmtRange(n.periodStart, n.periodEnd), status: NARRATIVE_STATUS_LABEL[n.status], end: n.periodEnd, route: `narrative/archive/${n.id}` })),
-    ...reports.filter((r) => r.type === 'weekly').map((r) => ({ id: r.id, title: r.title, ref: r.id, period: fmtRange(r.periodStart, r.periodEnd), status: statusLabel(r.status), end: r.periodEnd, route: `reports/weekly/id=${r.id}` })),
+    ...reports.filter((r) => r.type === 'weekly').map((r) => ({ id: r.id, title: r.title, ref: r.id, period: fmtRange(r.periodStart, r.periodEnd), status: statusLabel(r.status), end: r.periodEnd, route: `narrative/archive/legacy=${r.id}` })),
   ]
     .filter((w) => period === 'all' || w.end >= range.start)
     .sort((a, b) => b.end.localeCompare(a.end))
@@ -1046,7 +1047,7 @@ const ActivityFeed: React.FC<{ range: { start: string; end: string }; period: Pe
     });
     docs.items.forEach((d) => d.createdAt && inRange(d.createdAt, range) && out.push({ at: d.createdAt, kind: 'document', title: d.title, detail: `${d.category}${d.createdBy ? ` · ${d.createdBy}` : ''}`, go: () => actions.navigate('documents') }));
     daily.items.forEach((d) => d.submittedAt && inRange(d.submittedAt, range) && out.push({ at: d.submittedAt, kind: 'daily', title: `${d.reference} · ${fmtDate(d.date)}`, detail: `${DR_STATUS_LABEL[d.status]} · ${d.preparedBy}`, go: () => actions.navigate(`site/history/${d.id}`) }));
-    reports.forEach((r) => r.updatedAt && inRange(r.updatedAt, range) && out.push({ at: r.updatedAt, kind: 'report', title: r.title, detail: `${statusLabel(r.status)} · ${r.updatedBy}`, go: () => actions.navigate(`reports/${r.type}/id=${r.id}`) }));
+    reports.forEach((r) => r.updatedAt && inRange(r.updatedAt, range) && out.push({ at: r.updatedAt, kind: 'report', title: r.title, detail: `${statusLabel(r.status)} · ${r.updatedBy}`, go: () => actions.navigate(`narrative/archive/legacy=${r.id}`) }));
     narr.items.forEach((x) => x.updatedAt && inRange(x.updatedAt, range) && out.push({ at: x.updatedAt, kind: 'report', title: `${x.reference} · ${x.title}`, detail: `${NARRATIVE_STATUS_LABEL[x.status]} · ${x.updatedBy}`, go: () => actions.navigate(`narrative/archive/${x.id}`) }));
     return out.sort((a, b) => b.at.localeCompare(a.at));
   }, [register, data.activities, docs.items, daily.items, reports, narr.items, range.start, range.end, actions]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1092,19 +1093,18 @@ const ActivityFeed: React.FC<{ range: { start: string; end: string }; period: Pe
 
 /** Pending management actions (shared by the desktop Command Center and the phone dashboard). */
 export function useManagementActions() {
-  const { register, attention, issues, reports, actions } = useCommand();
+  const { register, attention, issues, actions } = useCommand();
   const pubs = useStore(publicationStore);
   const daily = useStore(dailyReportStore);
   const narr = useStore(narrativeStore);
   const openIssues = issues.filter((i) => i.status !== 'Resolved' && i.status !== 'Closed');
   const criticalIssues = openIssues.filter((i) => i.severity === 'Critical');
   const pendingApprovals = [
-    ...reports.filter((r) => r.status === 'review').map((r) => ({ id: r.id, title: r.title || 'Report for review', kind: 'Report', since: r.updatedAt, by: r.updatedBy, route: `reports/${r.type === 'monthly' ? 'monthly' : 'weekly'}` })),
     ...pubs.items.filter((p) => p.status === 'review').map((p) => ({ id: p.id, title: p.title, kind: 'Client publication', since: p.updatedAt, by: p.updatedBy, route: 'publishing' })),
     ...daily.items
       .filter((d) => d.status === 'submitted' || d.status === 'under_review')
       .map((d) => ({ id: d.id, title: `${d.reference} · ${fmtDate(d.date)}`, kind: 'Daily Construction Report', since: d.submittedAt || d.updatedAt, by: d.preparedBy, route: `site/history/${d.id}` })),
-    ...narr.items.filter((n) => n.status === 'review').map((n) => ({ id: n.id, title: `${n.reference} · ${n.title}`, kind: 'Narrative report', since: n.updatedAt, by: n.preparedBy, route: `narrative/archive/${n.id}` })),
+    ...narr.items.filter((n) => n.status === 'review').map((n) => ({ id: n.id, title: `${n.reference} · ${n.title}`, kind: 'Report', since: n.updatedAt, by: n.preparedBy, route: `narrative/archive/${n.id}` })),
   ];
 
   // ZONE C — consolidated management actions

@@ -342,7 +342,7 @@ The Budget & Expenses section, its `budget` / `expenses` stores, backup entries 
 
 The sidebar had 27 sections and 55 tabs, with the same calendar, episode list, alignment view and 60-day forecast reachable from several places. Duplicates were merged; **no records were changed or deleted**, every feature of a removed section or tab lives on in the section that replaced it, and **old links and bookmarks still work** — they open the new location and the address bar shows the new address (`src/domain/routes.ts`, unit-tested).
 
-Sidebar now (21 sections in 7 groups):
+Sidebar now (19 sections in 7 groups):
 
 | Group | Sections |
 |---|---|
@@ -350,7 +350,7 @@ Sidebar now (21 sections in 7 groups):
 | Construction | Master Project Tracker (Activity register · Milestone monitoring), Gantt & Timeline, Project Calendar (Agenda · Month · Week · Day · Manpower & deliveries), Daily Construction Report, Procurement & Materials |
 | Production | Production & Content Calendar, Production Alignment (Dashboard · Episodes · Shoots vs construction · Revision History), Educational Content |
 | Monitoring | Performance & Forecast (Project performance · Forecast & outlook), Issues & Accountability |
-| Reports & Documents | Weekly & Monthly Reports, Narrative Reports, Document Repository, Project Records Archive, Project Presentation |
+| Reports & Documents | **Reports** (Generate · Report Archive · Summary reports · Schedule), Document Repository, Project Presentation |
 | Client Experience | Client Portal Management, 3D Construction Journey (+ Client Portal Preview) |
 | System Administration | Roles & Permissions, Data & Settings (Data & settings · Database synchronization) (+ User Management, Audit Logs) |
 
@@ -373,3 +373,16 @@ What moved where:
 Permissions are unchanged: a tab can require its own permission (`module` on the tab in `Shell.tsx`), so the executive views still need `executive`, the manpower tab `construction`, milestone monitoring `milestones`, the forecast `schedule` and synchronization `sync` — exactly the roles that could open those sections before. Landing pages: Construction Manager, Quality and Site Engineer → Project Calendar; Production Coordinator → Production & Content Calendar.
 
 Removed code: `DelayDashboard.tsx` (not imported anywhere) and `Schedule.tsx` (the construction calendar and alignment view, replaced as above).
+
+### One report system
+
+Weekly & Monthly Reports and Narrative Reports were two systems for the same weekly and monthly reports. They are now one section, **Reports** (`#/narrative/…`); see `docs/NARRATIVE_REPORTS.md` → *One report system*.
+
+| Before | Now |
+|---|---|
+| Weekly & Monthly Reports › Weekly / Monthly (data tables, approve & lock, publish, revise, CSV) | Reports: every weekly and monthly report has a **Data tables** card, frozen on **Approve**; **Publish to Client Portal**, **Revise Report**, **Export CSV** |
+| Weekly & Monthly Reports › Summary reports | Reports › Summary reports (`#/reports/summary` → `#/narrative/summary`) |
+| Project Records Archive (`#/archive`) | Reports › Report Archive: *Earlier weekly & monthly reports* (read-only, PDF / CSV / JSON) and *Progress History* under the report list |
+| A saved earlier-format report (`#/reports/monthly/id=M-2026-11`) | Opens read-only at `#/narrative/archive/legacy=M-2026-11`, linked to the report of the same period in Reports |
+
+Earlier-format reports (`reports` collection) are kept unchanged. Publishing a period from Reports writes to the same portal record (`W-…` / `M-…`), so the client portal never shows a period twice; the earlier record is archived (kept). Dashboard, Analytics, Notifications and Client Portal Management link to the report in Reports.

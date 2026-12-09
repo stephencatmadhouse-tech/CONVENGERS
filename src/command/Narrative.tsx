@@ -5,6 +5,9 @@
  * AUTOMATED NARRATIVE REPORTS
  *   Generate → (optional AI wording, checked) → review / edit → approve →
  *   final → PDF / DOCX (CONVENGERS template) → archive (search, filter, compare).
+ *   Weekly and monthly reports also carry the data tables (frozen on approval),
+ *   can be revised (approved versions kept), published to the client portal
+ *   as a client-safe copy, and exported to CSV — one report system.
  *
  * Reports are written only from recorded project data (see domain/narrative.ts).
  * The generated original is stored with the report and never changes; every
@@ -46,6 +49,13 @@ import { SecureImg } from '../drive/SecureMedia.tsx';
 import { LOGO_SVG } from '../constants/assets.ts';
 import { buildDocx, imageForDocx, type DocxBlock } from '../utils/docx.ts';
 import { plural } from '../utils/plural.ts';
+import { useReportContent, ReportDocument, LegacyReport } from './Reports.tsx';
+import { EarlierReports, ProgressHistory } from './Archive.tsx';
+import { reportToCsv, type ReportContent } from '../domain/reports.ts';
+import { asProjectReport, hasDataTables, portalReportId, reviseReport } from '../domain/reportRecords.ts';
+import { sanitizeReport } from '../domain/portal.ts';
+import { portalStore } from '../firebase/opsStores.ts';
+import { downloadFile } from './ui.tsx';
 
 const nowIso = () => new Date().toISOString();
 const STATUS_COLOR: Record<NarrativeStatus, string> = { draft: '#68738A', review: '#B45309', approved: '#1F9D68', final: '#0A1140' };
@@ -91,6 +101,7 @@ export const NarrativeAutomation: React.FC = () => {
 };
 
 export const NarrativeReports: React.FC<{ tab?: string; param?: string }> = ({ tab, param }) => {
+  if (param?.startsWith('legacy=')) return <LegacyReport key={param} id={decodeURIComponent(param.slice(7))} />;
   if (param) return <ReportEditor key={param} id={param} back="narrative/archive" />;
   if (tab === 'archive') return <ArchivePanel />;
   if (tab === 'schedule') return <SchedulePanel />;
@@ -293,7 +304,7 @@ const GeneratePanel: React.FC = () => {
 // EDITOR
 // =====================================================================
 const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
-  const { user, canEdit, isManager, isAdmin, actions } = useCommand();
+  const { user, canEdit, isManager, isAdmin, actions, reports } = useCommand();
   const store = useStore(narrativeStore);
   const { sources } = useNarrativeSources();
   const r = store.items.find((x) => x.id === id);
@@ -303,9 +314,15 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn' | 'error' | 'info'; text: React.ReactNode } | null>(null);
   const [note, setNote] = useState('');
-  const [modal, setModal] = useState<'' | 'photos' | 'docs' | 'history' | 'original' | 'delete' | 'refresh' | 'final'>('');
+  const [modal, setModal] = useState<'' | 'photos' | 'docs' | 'history' | 'original' | 'delete' | 'refresh' | 'final' | 'revise' | 'publish' | 'unpublish'>('');
   const [viewRev, setViewRev] = useState<number | null>(null);
   const [ai, setAi] = useState<{ ai: boolean } | null>(null);
+  const [reviseReason, setReviseReason] = useState('');
+  const [viewVersion, setViewVersion] = useState<number | null>(null);
+  // Weekly / monthly reports carry the data tables: live while in preparation, frozen on approval
+  const tables = !!r && hasDataTables(r);
+  const frozen = r?.data as ReportContent | undefined;
+  const live = useReportContent(r?.type === 'monthly' ? 'monthly' : 'weekly', r?.periodStart || todayIso(), tables && !frozen);
 
   useEffect(() => {
     void narrativeAiStatus().then(setAi);
@@ -339,7 +356,7 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
   const staff = canEdit;
   const editable = (r.status === 'draft' && staff) || (r.status === 'review' && isManager);
   const dirty = JSON.stringify(sections) !== JSON.stringify(r.sections) || JSON.stringify(photos) !== JSON.stringify(r.photos) || JSON.stringify(attachments) !== JSON.stringify(r.attachments);
-  const canDelete = isAdmin || (staff && r.preparedById === user.id && r.status === 'draft');
+  const canDelete = isAdmin || (staff && r.preparedById === user.id && r.status === 'draft' && !(r.versions || []).length);
 
   const save = async (patch: Partial<NarrativeReport>, action: string, okText: string, withSnapshot = true) => {
     setBusy(action);
@@ -409,6 +426,91 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
     setBusy('');
   };
 
+  /** Exact writes for approval-stage actions (no edit flags), so a final report stays otherwise unchanged. */
+  const write = async (next: NarrativeReport, okText: string) => {
+    try {
+      const where = await narrativeStore.put(next);
+      setMsg(where === 'shared' ? { kind: 'ok', text: okText } : { kind: 'warn', text: `${okText} Saved on this device only — it will sync when the connection returns.` });
+      return true;
+    } catch (e) {
+      setMsg({ kind: 'error', text: `Not saved: ${e instanceof Error ? e.message : 'the database refused the change'}.` });
+      return false;
+    }
+  };
+  const stamp = (action: string, extra: Partial<NarrativeReport> = {}): NarrativeReport => ({
+    ...r,
+    ...extra,
+    revisions: [...r.revisions, { at: nowIso(), by: user.name, action }],
+    updatedAt: nowIso(),
+    updatedBy: user.name,
+  });
+
+  const approve = async () => {
+    if (tables && !live.loaded) return setMsg({ kind: 'warn', text: 'The daily and weekly reports are still loading — try again in a moment so the frozen figures are complete.' });
+    await save(
+      { status: 'approved', approvedBy: user.name, approvedAt: nowIso(), reviewedBy: user.name, ...(tables && live.content ? { data: live.content } : {}) },
+      'Approved',
+      tables ? 'Report approved. Its data tables are frozen and will not change when the records are updated.' : 'Report approved.'
+    );
+  };
+
+  const revise = async () => {
+    if (!reviseReason.trim()) return;
+    setModal('');
+    setBusy('revise');
+    const ok = await write(
+      reviseReport(r, user.name, reviseReason, nowIso()),
+      r.publishedAt ? 'Reopened as a draft. The client portal keeps the published version until the revision is approved and published.' : 'Reopened as a draft; the approved version is kept.'
+    );
+    if (ok) setReviseReason('');
+    setBusy('');
+  };
+
+  const publish = async () => {
+    setModal('');
+    if (!frozen) return;
+    setBusy('publish');
+    try {
+      const at = nowIso();
+      // A copy of this period published from the earlier report format is archived first (kept, read-only)
+      const earlier = reports.find((x) => x.id === portalReportId(r) && x.status === 'published');
+      if (earlier) await actions.setReportPublishing(earlier.id, 'archived');
+      await portalStore.put({
+        id: portalReportId(r),
+        kind: 'report',
+        title: r.title,
+        publishedAt: at,
+        publishedBy: user.name,
+        periodStart: r.periodStart,
+        periodEnd: r.periodEnd,
+        content: sanitizeReport(asProjectReport(r, frozen)),
+      });
+      await write(stamp('Published to the client portal', { publishedAt: at, publishedBy: user.name }), 'Published to the client portal (client-safe version).');
+    } catch (e) {
+      setMsg({ kind: 'error', text: `Not published: ${e instanceof Error ? e.message : 'the database refused the change'}.` });
+    }
+    setBusy('');
+  };
+
+  const unpublish = async () => {
+    setModal('');
+    setBusy('publish');
+    try {
+      await portalStore.remove(portalReportId(r));
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { publishedAt: _a, publishedBy: _b, ...rest } = stamp('Removed from the client portal');
+      await write(rest as NarrativeReport, 'Removed from the client portal. The report stays in the archive.');
+    } catch (e) {
+      setMsg({ kind: 'error', text: `Not removed: ${e instanceof Error ? e.message : 'the database refused the change'}.` });
+    }
+    setBusy('');
+  };
+
+  const versions = r.versions || [];
+  const shownVersion = viewVersion !== null ? versions[viewVersion] : undefined;
+  const tableContent = (shownVersion ? (shownVersion.data as ReportContent | undefined) : frozen || live.content) || null;
+  const exportCsv = () => tableContent && downloadFile(`${r.reference}.csv`, reportToCsv(tableContent, r.title), 'text/csv;charset=utf-8');
+
   const exportPdf = async () => {
     setBusy('pdf');
     const urls: Record<string, string> = {};
@@ -425,7 +527,8 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
     );
     setBusy('');
     const view = { ...r, sections, photos, attachments };
-    actions.printElement(() => <NarrativeDocument r={view} photoSrc={(p) => urls[p.fileId]} print />, `${r.reference} — ${r.title}`);
+    const data = tables ? tableContent : null;
+    actions.printElement(() => <NarrativeDocument r={view} photoSrc={(p) => urls[p.fileId]} print content={data || undefined} />, `${r.reference} — ${r.title}`);
   };
 
   const exportWord = async () => {
@@ -468,6 +571,11 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
         <button type="button" className="cv-btn sm" onClick={exportWord} disabled={!!busy}>
           <FileDown size={14} aria-hidden /> {busy === 'docx' ? 'Preparing…' : 'Export DOCX'}
         </button>
+        {tables && (
+          <button type="button" className="cv-btn sm" onClick={exportCsv} disabled={!tableContent}>
+            <FileDown size={14} aria-hidden /> Export CSV
+          </button>
+        )}
         <button type="button" className="cv-btn primary sm" onClick={exportPdf} disabled={!!busy}>
           <FileDown size={14} aria-hidden /> {busy === 'pdf' ? 'Preparing…' : 'Export PDF / Print'}
         </button>
@@ -499,6 +607,53 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
         </Banner>
       )}
 
+      {(r.status === 'approved' || r.status === 'final') && (
+        <Banner kind="ok">
+          {r.status === 'final' ? 'Final report' : 'Approved'}
+          {r.approvedBy ? ` by ${r.approvedBy}${r.approvedAt ? ` on ${fmtDate(r.approvedAt.slice(0, 10))}` : ''}` : ''}.
+          {tables && frozen && ' Its data tables were frozen at approval and do not change when the records are updated.'}
+          {tables && !frozen && ' This report was approved before data tables were frozen with reports; revise and approve it again to freeze them.'}
+          {r.publishedAt
+            ? ` On the client portal since ${fmtDate(r.publishedAt.slice(0, 10))} (published by ${r.publishedBy}; client-safe version: no responsible persons, internal notes, issues or production details).`
+            : tables
+              ? ' Not on the client portal.'
+              : ''}
+        </Banner>
+      )}
+      {versions.length > 0 && r.status !== 'approved' && r.status !== 'final' && (
+        <Banner kind="info">
+          <b>Revision {versions.length + 1}</b> — reopened by {versions[versions.length - 1].revisedBy} on {fmtDate(versions[versions.length - 1].revisedAt.slice(0, 10))}: {versions[versions.length - 1].reason}
+          {versions[versions.length - 1].publishedAt && ' The client portal keeps showing the previously published version until this revision is approved and published again.'}
+        </Banner>
+      )}
+      {versions.length > 0 && (
+        <Card title="Earlier approved versions" note="Kept unchanged for the audit trail">
+          <ul className="cv-list" style={{ margin: 0, paddingLeft: 18 }}>
+            {versions.map((v, i) => (
+              <li key={v.version} style={{ marginBottom: 4 }}>
+                <b>Version {v.version}</b> — {NARRATIVE_STATUS_LABEL[v.status].toLowerCase()}
+                {v.approvedBy ? `, approved by ${v.approvedBy}${v.approvedAt ? ` on ${fmtDate(v.approvedAt.slice(0, 10))}` : ''}` : ''}
+                {v.publishedAt ? ', published to the client portal' : ''}; revised by {v.revisedBy} on {fmtDate(v.revisedAt.slice(0, 10))}: {v.reason}{' '}
+                <button type="button" className="cv-btn sm ghost" onClick={() => setViewVersion(viewVersion === i ? null : i)}>
+                  {viewVersion === i ? 'Show current' : 'View'}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {shownVersion && (
+            <>
+              <Banner kind="warn">Showing superseded version {shownVersion.version}. It is not the current report.</Banner>
+              {shownVersion.sections.map((s) => (
+                <div key={s.key} className="nr-rev-sec">
+                  <b>{s.title}</b>
+                  <p>{s.text}</p>
+                </div>
+              ))}
+            </>
+          )}
+        </Card>
+      )}
+
       <Card title="Workflow" note={workflowNote(r.status)}>
         {(editable || isManager) && r.status !== 'final' && (
           <Field label="Revision note (optional)">
@@ -527,11 +682,11 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
             </button>
           )}
           {isManager && (r.status === 'review' || r.status === 'draft') && (
-            <button type="button" className="cv-btn primary" disabled={!!busy} onClick={() => save({ status: 'approved', approvedBy: user.name, approvedAt: nowIso(), reviewedBy: user.name }, 'Approved', 'Report approved.')}>
+            <button type="button" className="cv-btn primary" disabled={!!busy} onClick={approve}>
               <CheckCircle2 size={14} aria-hidden /> Approve
             </button>
           )}
-          {isManager && (r.status === 'review' || r.status === 'approved') && (
+          {isManager && r.status === 'review' && (
             <button
               type="button"
               className="cv-btn danger"
@@ -544,6 +699,21 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
           {isManager && r.status === 'approved' && (
             <button type="button" className="cv-btn primary" disabled={!!busy} onClick={() => setModal('final')}>
               <Lock size={14} aria-hidden /> Generate Final Report
+            </button>
+          )}
+          {isManager && tables && (r.status === 'approved' || r.status === 'final') && !r.publishedAt && (
+            <button type="button" className="cv-btn primary" disabled={!!busy || !frozen} onClick={() => setModal('publish')}>
+              <Send size={14} aria-hidden /> Publish to Client Portal
+            </button>
+          )}
+          {isManager && r.publishedAt && (
+            <button type="button" className="cv-btn" disabled={!!busy} onClick={() => setModal('unpublish')}>
+              Remove from Client Portal
+            </button>
+          )}
+          {isManager && (r.status === 'approved' || r.status === 'final') && (
+            <button type="button" className="cv-btn" disabled={!!busy} onClick={() => setModal('revise')}>
+              <RotateCcw size={14} aria-hidden /> Revise Report
             </button>
           )}
           {canDelete && (
@@ -602,6 +772,25 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
           <References r={{ ...r, attachments }} sources={sources} onRemove={editable ? (aid) => setAttachments(attachments.filter((a) => a.id !== aid)) : undefined} />
         </section>
       </Card>
+
+      {tables && (
+        <Card
+          title={shownVersion ? `Data tables — version ${shownVersion.version}` : 'Data tables'}
+          note={
+            shownVersion
+              ? 'As frozen when that version was approved'
+              : frozen
+                ? `Frozen at approval${r.approvedAt ? ` on ${fmtDate(r.approvedAt.slice(0, 10))}` : ''}`
+                : 'Computed live from the master register, daily and weekly reports; frozen when the report is approved'
+          }
+        >
+          {tableContent ? (
+            <ReportDocument content={tableContent} narrative={{}} title={`${r.type === 'monthly' ? 'Monthly' : 'Weekly'} figures — ${periodLabel(r)}`} appendix />
+          ) : (
+            <Empty>{shownVersion ? 'This version was approved before data tables were kept with reports.' : 'Loading…'}</Empty>
+          )}
+        </Card>
+      )}
 
       {modal === 'photos' && (
         <PhotoPicker
@@ -706,6 +895,50 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
           }}
         />
       )}
+      {modal === 'revise' && (
+        <ConfirmDialog
+          title="Revise this report?"
+          message={
+            <>
+              <b>{r.reference}</b> reopens as a draft{tables ? ' with data tables computed live from the current records' : ''}. The approved version — its text,
+              {tables ? ' frozen figures,' : ''} approval{r.publishedAt ? ' and publication' : ''} — is kept unchanged under <i>Earlier approved versions</i>.
+              {r.publishedAt ? ' The client portal keeps the published version until you approve and publish the revision.' : ''}
+              <label className="cv-field" style={{ marginTop: 10 }}>
+                <span>Reason for the revision *</span>
+                <textarea className="cv-textarea" aria-label="Reason for the revision" value={reviseReason} onChange={(e) => setReviseReason(e.target.value)} placeholder="e.g. Episodes 1–5 completed and weekly reports for November 16–29 added" />
+              </label>
+              {!reviseReason.trim() && <div className="cv-dim">A reason is required.</div>}
+            </>
+          }
+          confirmLabel="Reopen for revision"
+          onCancel={() => setModal('')}
+          onConfirm={revise}
+        />
+      )}
+      {modal === 'publish' && (
+        <ConfirmDialog
+          title="Publish to the client portal?"
+          message={
+            <>
+              A client-safe copy of <b>{r.title}</b> will appear on the Executive &amp; Client Portal: executive summary, construction narrative, progress figures,
+              completed / ongoing / upcoming construction activities and milestones. Responsible persons, internal notes, issues, corrective actions and production
+              details are <b>not</b> published. It replaces any copy of this {r.type === 'monthly' ? 'month' : 'week'} published earlier.
+            </>
+          }
+          confirmLabel="Publish"
+          onCancel={() => setModal('')}
+          onConfirm={publish}
+        />
+      )}
+      {modal === 'unpublish' && (
+        <ConfirmDialog
+          title="Remove from the client portal?"
+          message="The client-safe copy is removed from the client portal. The report stays approved in the archive."
+          confirmLabel="Remove"
+          onCancel={() => setModal('')}
+          onConfirm={unpublish}
+        />
+      )}
       {modal === 'delete' && (
         <ConfirmDialog
           title="Delete this report?"
@@ -732,8 +965,8 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
 function workflowNote(s: NarrativeStatus): string {
   if (s === 'draft') return 'Draft → Submit for Review → Approve → Generate Final Report. Nothing is submitted or published automatically.';
   if (s === 'review') return 'Awaiting approval by a project manager, director or administrator.';
-  if (s === 'approved') return 'Approved. A manager can lock it as the final report, or return it for revision.';
-  return 'Final and locked. Export it as PDF or DOCX for distribution.';
+  if (s === 'approved') return 'Approved. A manager can lock it as the final report, publish a weekly or monthly report to the client portal, or revise it (the approved version is kept).';
+  return 'Final and locked. Export it as PDF, DOCX or CSV; a manager can publish it to the client portal or revise it (the final version is kept).';
 }
 
 const mergePhotos = (have: NarrativePhoto[], fresh: NarrativePhoto[]) => {
@@ -1058,7 +1291,7 @@ const References: React.FC<{ r: NarrativeReport; sources: ReturnType<typeof useN
 // =====================================================================
 // DOCUMENT (screen preview + PDF)
 // =====================================================================
-export const NarrativeDocument: React.FC<{ r: NarrativeReport; photoSrc: (p: NarrativePhoto) => string | undefined; print?: boolean }> = ({ r, photoSrc, print }) => {
+export const NarrativeDocument: React.FC<{ r: NarrativeReport; photoSrc: (p: NarrativePhoto) => string | undefined; print?: boolean; content?: ReportContent }> = ({ r, photoSrc, print, content }) => {
   const included = r.photos.filter((p) => p.include);
   return (
     <article className={`nr-doc ${print ? 'print' : ''}`}>
@@ -1144,6 +1377,12 @@ export const NarrativeDocument: React.FC<{ r: NarrativeReport; photoSrc: (p: Nar
           )}
         </section>
       ))}
+      {content && (
+        <section className="nr-doc-data">
+          <h2>Data tables</h2>
+          <ReportDocument content={content} narrative={{}} title={`${r.type === 'monthly' ? 'Monthly' : 'Weekly'} figures`} appendix printMode />
+        </section>
+      )}
       <section>
         <h2>References</h2>
         <p className="nr-doc-sm">
@@ -1321,6 +1560,8 @@ const ArchivePanel: React.FC = () => {
                   <td data-label="Period">{periodLabel(r)}</td>
                   <td data-label="Status">
                     <NrStatus s={r.status} local={r.localOnly} />
+                    {r.publishedAt && <span className="nr-tag">On client portal</span>}
+                    {(r.versions || []).length > 0 && <span className="cv-dim"> · rev. {(r.versions || []).length + 1}</span>}
                   </td>
                   <td data-label="Progress">
                     {r.figures.actualPct}% <span className="cv-dim">/ {r.figures.plannedPct}%</span>
@@ -1337,6 +1578,8 @@ const ArchivePanel: React.FC = () => {
         </div>
       )}
       {showCmp && pair.length === 2 && <CompareModal a={pair[0]} b={pair[1]} onClose={() => setShowCmp(false)} />}
+      <EarlierReports />
+      <ProgressHistory />
     </div>
   );
 };

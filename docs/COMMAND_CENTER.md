@@ -39,7 +39,7 @@ The **holiday work stoppage** is a project announcement, not a milestone.
 |---|---|---|
 | Project Status KPIs (actual, planned, variance, status, target, forecast) | `computeMetrics` (register, milestones) | **Executive Overview** KPI cards and the **Construction Progress** ring |
 | Quick actions | routes | Kept: compact chip row under the header, plus a **Daily Report** shortcut |
-| Narrative Reports card | `narrativeReports`, schedule | Kept, under **More project detail** (collapsed) |
+| Reports card | `narrativeReports`, schedule | Kept, under **More project detail** (collapsed) |
 | Activity Status counters | `metrics.counts` | **Timeline** state chips (construction) and **Health** counters |
 | Items Requiring Attention counters | issues, reports, publications | **Health** counters |
 | Pending Management Actions table | `useManagementActions` (attention, issues, approvals) | **Action Required** list. The full table stays in *Items Requiring Attention*. |

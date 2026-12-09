@@ -2,12 +2,12 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * 08 — WEEKLY & MONTHLY REPORTS
- * Drafts are recomputed live from the master register. Approving a report
- * freezes its content; approved reports are read-only and archived.
+ * Data tables of weekly and monthly reports (shared by Reports, where they
+ * are frozen on approval, and the read-only view of reports prepared in the
+ * earlier Weekly & Monthly Reports format).
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useCommand } from './context.tsx';
 import { ProjectReport, ReportNarrative, ReportType } from '../types/index.ts';
 import {
@@ -17,244 +17,162 @@ import {
   MonthlyContent,
   ReportContent,
   ReportRow,
-  IssueRow,
   weeklyReportId,
   monthlyReportId,
+  IssueRow,
   reportToCsv,
   fmtVar,
 } from '../domain/reports.ts';
-import { addDays, fmtDate, fmtRange, monthLabel, monthRange, weekRange } from '../domain/dates.ts';
+import { fmtDate, fmtRange, monthLabel, monthRange, weekRange } from '../domain/dates.ts';
 import { Banner, Kpi, StatusPill, Empty, ConfirmDialog, downloadFile, pct, HealthBadge, Pill } from './ui.tsx';
-import { parseParams } from './Tracker.tsx';
 import { LOGO_SVG } from '../constants/assets.ts';
 import { useStore } from '../firebase/useStore.ts';
 import { dailyReportStore, narrativeStore } from '../firebase/opsStores.ts';
 import { summarizeDailyReports, type DailySummary } from '../domain/dailyCompliance.ts';
 import { useNarrativeSchedule } from './narrativeApi.ts';
-
-const WEEKLY_FIELDS: { k: keyof ReportNarrative; label: string }[] = [
-  { k: 'executiveSummary', label: 'Executive summary' },
-  { k: 'construction', label: 'Construction accomplishments (narrative)' },
-  { k: 'production', label: 'Production updates (narrative)' },
-  { k: 'issues', label: 'Issues & concerns' },
-  { k: 'correctiveActions', label: 'Corrective actions' },
-  { k: 'nextPeriod', label: "Next week's focus" },
-];
-const MONTHLY_FIELDS: { k: keyof ReportNarrative; label: string }[] = [
-  { k: 'executiveSummary', label: '1. Executive summary' },
-  { k: 'construction', label: '3. Construction performance (narrative)' },
-  { k: 'production', label: '4. Production performance (narrative)' },
-  { k: 'issues', label: '7. Issues & corrective actions (narrative)' },
-  { k: 'nextPeriod', label: "9. Next month's focus" },
-  { k: 'recommendations', label: '10. Management recommendations' },
-];
+import { hasDataTables, portalReportId } from '../domain/reportRecords.ts';
 
 export function reportTitle(type: ReportType, periodStart: string, periodEnd: string): string {
   return type === 'weekly' ? `Weekly Accomplishment Report — ${fmtRange(periodStart, periodEnd)}` : `Monthly Project Report — ${monthLabel(periodStart.slice(0, 7))}`;
 }
 
-export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
-  const { register, data, issues, snapshots, reports, today, actions, isManager, canEdit, user, route, sharedStorage } = useCommand();
-  const params = parseParams(route.param);
-  const [anchor, setAnchor] = useState(() => {
-    if (params.id) return params.id.replace(/^W-/, '').replace(/^M-/, '') + (params.id.startsWith('M-') ? '-01' : '');
-    return today;
-  });
-  useEffect(() => {
-    if (params.id) setAnchor(params.id.replace(/^W-/, '').replace(/^M-/, '') + (params.id.startsWith('M-') ? '-01' : ''));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route.param]);
-
-  const id = type === 'weekly' ? weeklyReportId(anchor) : monthlyReportId(anchor);
+/**
+ * Data tables of a weekly or monthly report computed live from the records
+ * (master register, milestones, issues, snapshots, daily and weekly reports).
+ */
+export function useReportContent(type: ReportType, anchor: string, enabled = true): { content: ReportContent | null; loaded: boolean } {
+  const { register, data, issues, snapshots, reports, today } = useCommand();
   const range = type === 'weekly' ? weekRange(anchor) : monthRange(anchor);
-  const saved = reports.find((r) => r.id === id);
-  // Approved, published and archived reports are frozen
-  const approved = !!saved && ['approved', 'published', 'archived'].includes(saved.status);
-
-  // Daily Construction Reports of the period (submitted / under review / approved) and the required reporter's coverage
-  const dailyStore = useStore(dailyReportStore);
-  // Weekly Accomplishment Reports prepared in Narrative Reports (used by the monthly weekly summary)
-  const narStore = useStore(narrativeStore, type === 'monthly');
+  const dailyStore = useStore(dailyReportStore, enabled);
+  const narStore = useStore(narrativeStore, enabled && type === 'monthly');
   const sched = useNarrativeSchedule();
-  const live = useMemo<ReportContent>(() => {
+  const content = useMemo<ReportContent | null>(() => {
+    if (!enabled) return null;
     const daily = summarizeDailyReports(dailyStore.items, range.start, range.end, today, sched.dailyReporter || null);
     return type === 'weekly'
       ? { ...buildWeeklyContent(register, data.milestones, issues, snapshots, anchor, today), daily }
       : { ...buildMonthlyContent(register, data.milestones, issues, snapshots, reports, anchor, today, narStore.items), daily };
-  }, [type, register, data.milestones, issues, snapshots, reports, anchor, today, dailyStore.items, narStore.items, range.start, range.end, sched.dailyReporter]);
-  // Earlier approved versions (kept when an approved report is revised)
+  }, [enabled, type, register, data.milestones, issues, snapshots, reports, anchor, today, dailyStore.items, narStore.items, range.start, range.end, sched.dailyReporter]);
+  // Frozen copies must not be taken before the daily (and, for monthly, weekly) reports have loaded
+  return { content, loaded: dailyStore.loaded && (type !== 'monthly' || narStore.loaded) };
+}
+
+/** Address of the weekly / monthly report of a period: the report in Reports, else one in the earlier format, else Generate. */
+export function useReportLink(): (type: ReportType, date: string) => string {
+  const { reports } = useCommand();
+  const nar = useStore(narrativeStore);
+  return (type, date) => {
+    const pid = type === 'monthly' ? monthlyReportId(date) : weeklyReportId(date);
+    const rank = { final: 4, approved: 3, review: 2, draft: 1 } as const;
+    const n = nar.items.filter((x) => x.type === type && !x.subjectId && portalReportId(x) === pid).sort((a, b) => rank[b.status] - rank[a.status])[0];
+    if (n) return `narrative/archive/${n.id}`;
+    if (reports.some((r) => r.id === pid)) return `narrative/archive/legacy=${pid}`;
+    return 'narrative/generate';
+  };
+}
+
+/**
+ * A weekly or monthly report prepared in the earlier Weekly & Monthly Reports
+ * format. Kept read-only: approved reports show the figures frozen at
+ * approval, earlier approved versions stay viewable, and exports still work.
+ * New reports for a period are prepared, approved and published in Reports.
+ */
+export const LegacyReport: React.FC<{ id: string }> = ({ id }) => {
+  const { reports, actions, isManager } = useCommand();
+  const nar = useStore(narrativeStore);
+  const saved = reports.find((r) => r.id === id);
+  const approved = !!saved && !!saved.frozen && ['approved', 'published', 'archived'].includes(saved.status);
+  const type: ReportType = saved?.type || (id.startsWith('M-') ? 'monthly' : 'weekly');
+  const live = useReportContent(type, saved?.periodStart || weekRange(new Date().toISOString().slice(0, 10)).start, !!saved && !approved);
   const versions = saved?.versions || [];
   const [viewVersion, setViewVersion] = useState<number | null>(null);
-  useEffect(() => setViewVersion(null), [id]);
-  const shownVersion = viewVersion !== null ? versions[viewVersion] : undefined;
-  const content: ReportContent = shownVersion ? (shownVersion.frozen as ReportContent) : approved && saved?.frozen ? (saved.frozen as ReportContent) : live;
-  const [confirmRevise, setConfirmRevise] = useState(false);
-  const [reviseReason, setReviseReason] = useState('');
-
-  const [narrative, setNarrative] = useState<ReportNarrative>(saved?.narrative || {});
-  const [dirty, setDirty] = useState(false);
-  const [confirmApprove, setConfirmApprove] = useState(false);
-  const [confirmPublish, setConfirmPublish] = useState<null | 'published' | 'archived'>(null);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    setNarrative(saved?.narrative || {});
-    setDirty(false);
-  }, [id, saved?.updatedAt]);
+  // The report of the same period in Reports (it replaces this one on the client portal when published)
+  const current = nar.items.find((n) => hasDataTables(n) && portalReportId(n) === id);
 
-  const fields = type === 'weekly' ? WEEKLY_FIELDS : MONTHLY_FIELDS;
-  const title = reportTitle(type, range.start, range.end);
-  const editable = canEdit && !approved;
-
-  const shift = (n: number) => {
-    if (type === 'weekly') setAnchor(addDays(range.start, 7 * n));
-    else {
-      const d = new Date(+range.start.slice(0, 4), +range.start.slice(5, 7) - 1 + n, 1);
-      setAnchor(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`);
-    }
-  };
-
-  const buildRecord = (status: 'draft' | 'review' | 'approved'): ProjectReport => {
-    const now = new Date().toISOString();
-    return {
-      id,
-      type,
-      periodStart: range.start,
-      periodEnd: range.end,
-      title,
-      status,
-      narrative,
-      frozen: status === 'approved' ? { ...live, narrativeAtApproval: narrative } : undefined,
-      ...(saved?.versions?.length ? { versions: saved.versions } : {}),
-      createdAt: saved?.createdAt || now,
-      createdBy: saved?.createdBy || user.name,
-      updatedAt: now,
-      updatedBy: user.name,
-      approvedAt: status === 'approved' ? now : undefined,
-      approvedBy: status === 'approved' ? user.name : undefined,
-    };
-  };
-
-  const saveDraft = async (status: 'draft' | 'review' = 'draft') => {
-    setBusy(true);
-    await actions.saveReport(buildRecord(status));
-    setBusy(false);
-    setDirty(false);
-  };
-  const changePublishing = async (to: 'published' | 'archived') => {
-    setConfirmPublish(null);
-    setBusy(true);
-    await actions.setReportPublishing(id, to);
-    setBusy(false);
-  };
-  const revise = async () => {
-    if (!reviseReason.trim()) return;
-    setConfirmRevise(false);
-    setBusy(true);
-    await actions.reviseReport(id, reviseReason);
-    setReviseReason('');
-    setBusy(false);
-  };
-  const approve = async () => {
-    setConfirmApprove(false);
-    setBusy(true);
-    await actions.saveReport(buildRecord('approved'));
-    setBusy(false);
-    setDirty(false);
-  };
-  const autofill = () => {
-    const c = live;
-    const next: ReportNarrative = { ...narrative };
-    if (!next.executiveSummary) next.executiveSummary = c.autoSummary;
-    if (c.kind === 'monthly' && !next.recommendations) next.recommendations = c.autoRecommendations.map((r) => `• ${r}`).join('\n');
-    if (c.kind === 'weekly' && !next.correctiveActions && c.correctiveActions.length)
-      next.correctiveActions = c.correctiveActions.map((a) => `• ${a.title}: ${a.action}${a.owner ? ` (${a.owner})` : ''}`).join('\n');
-    setNarrative(next);
-    setDirty(true);
-  };
-
-  const exportJson = () =>
-    downloadFile(`Convengers_${id}.json`, JSON.stringify({ app: 'convengers-bahay-build', kind: 'report', report: saved ? { ...saved } : buildRecord('draft'), content }, null, 2), 'application/json');
-  const exportCsv = () => downloadFile(`Convengers_${id}.csv`, reportToCsv(content, title), 'text/csv;charset=utf-8');
-  const print = () =>
-    actions.printElement(
-      () => <ReportDocument content={content} narrative={approved ? saved!.narrative : narrative} title={title} report={saved} printMode />,
-      title
+  if (!saved)
+    return (
+      <Empty>
+        This report was not found.{' '}
+        <button type="button" className="cv-linkbtn" onClick={() => actions.navigate('narrative/archive')}>
+          Report Archive
+        </button>
+      </Empty>
     );
+  const shownVersion = viewVersion !== null ? versions[viewVersion] : undefined;
+  const content: ReportContent | null = shownVersion ? (shownVersion.frozen as ReportContent) : approved ? (saved.frozen as ReportContent) : live.content;
+  const narrative = shownVersion ? shownVersion.narrative : saved.narrative;
+  const print = () => content && actions.printElement(() => <ReportDocument content={content} narrative={narrative} title={saved.title} report={saved} printMode />, saved.title);
+  const archive = async () => {
+    setConfirmArchive(false);
+    setBusy(true);
+    await actions.setReportPublishing(saved.id, 'archived');
+    setBusy(false);
+  };
 
   return (
     <div>
       <div className="cv-filters">
-        <button type="button" className="cv-btn sm" onClick={() => shift(-1)} aria-label="Previous period">
-          ◀
+        <button type="button" className="cv-btn sm" onClick={() => actions.navigate('narrative/archive')}>
+          ← Report Archive
         </button>
-        <button type="button" className="cv-btn sm ghost" onClick={() => setAnchor(today)}>
-          {type === 'weekly' ? 'This week' : 'This month'}
-        </button>
-        <button type="button" className="cv-btn sm" onClick={() => shift(1)} aria-label="Next period">
-          ▶
-        </button>
-        <input
-          type={type === 'weekly' ? 'date' : 'month'}
-          className="cv-input"
-          value={type === 'weekly' ? anchor : anchor.slice(0, 7)}
-          onChange={(e) => e.target.value && setAnchor(type === 'weekly' ? e.target.value : `${e.target.value}-01`)}
-          aria-label="Report period"
-        />
-        <b style={{ fontFamily: "'Barlow Condensed',sans-serif", fontSize: 18, letterSpacing: 1 }}>{type === 'weekly' ? fmtRange(range.start, range.end) : monthLabel(range.start.slice(0, 7))}</b>
         <ReportStatusStamp report={saved} />
         <span className="cv-spacer" />
-        <button type="button" className="cv-btn sm" onClick={print}>
+        <button type="button" className="cv-btn sm" onClick={print} disabled={!content}>
           Export PDF
         </button>
-        <button type="button" className="cv-btn sm" onClick={exportCsv}>
+        <button type="button" className="cv-btn sm" disabled={!content} onClick={() => content && downloadFile(`Convengers_${id}.csv`, reportToCsv(content, saved.title), 'text/csv;charset=utf-8')}>
           ⬇ CSV
         </button>
-        <button type="button" className="cv-btn sm" onClick={exportJson}>
+        <button
+          type="button"
+          className="cv-btn sm"
+          onClick={() => downloadFile(`Convengers_${id}.json`, JSON.stringify({ app: 'convengers-bahay-build', kind: 'report', report: saved, content }, null, 2), 'application/json')}
+        >
           ⬇ JSON
         </button>
       </div>
-
+      <Banner kind="info">
+        Prepared in the earlier Weekly &amp; Monthly Reports format, which is now part of Reports. It is kept unchanged and read-only.{' '}
+        {current ? (
+          <>
+            This {type === 'monthly' ? 'month' : 'week'} is now reported in{' '}
+            <button type="button" className="cv-linkbtn" onClick={() => actions.navigate(`narrative/archive/${current.id}`)}>
+              {current.reference}
+            </button>
+            {current.publishedAt ? ', which is the copy on the client portal.' : '.'}
+          </>
+        ) : (
+          <>
+            To report this {type === 'monthly' ? 'month' : 'week'} again — with the data tables, approval and client-portal publishing —{' '}
+            <button type="button" className="cv-linkbtn" onClick={() => actions.navigate('narrative/generate')}>
+              generate the {type} report in Reports
+            </button>
+            .
+          </>
+        )}
+      </Banner>
       {approved ? (
         <Banner kind="ok">
-          Approved by {saved!.approvedBy} on {fmtDate(saved!.approvedAt!.slice(0, 10))}. This report is locked: its figures were frozen at approval and will
-          not change when the master schedule is updated.
-          {saved!.status === 'published' && ` Published to the client portal by ${saved!.publishedBy} on ${fmtDate(saved!.publishedAt!.slice(0, 10))} (client-safe version: no owners, internal notes, issues or production details).`}
-          {saved!.status === 'archived' && ' Archived — not visible on the client portal.'}
-          {isManager && (
+          Approved by {saved.approvedBy} on {fmtDate(saved.approvedAt!.slice(0, 10))}; figures frozen at approval.
+          {saved.status === 'published' && ` On the client portal since ${fmtDate(saved.publishedAt!.slice(0, 10))} (client-safe version).`}
+          {saved.status === 'archived' && (current?.publishedAt ? ' Archived — replaced on the client portal by the report in Reports.' : ' Archived — not on the client portal.')}
+          {isManager && saved.status === 'published' && (
             <span className="cv-row" style={{ marginTop: 8 }}>
-              {saved!.status !== 'published' && (
-                <button type="button" className="cv-btn sm primary" disabled={busy} onClick={() => setConfirmPublish('published')}>
-                  Publish to client portal
-                </button>
-              )}
-              {saved!.status !== 'archived' && (
-                <button type="button" className="cv-btn sm" disabled={busy} onClick={() => setConfirmPublish('archived')}>
-                  {saved!.status === 'published' ? 'Unpublish & archive' : 'Archive'}
-                </button>
-              )}
-              <button type="button" className="cv-btn sm" disabled={busy} onClick={() => setConfirmRevise(true)}>
-                Revise report
+              <button type="button" className="cv-btn sm" disabled={busy} onClick={() => setConfirmArchive(true)}>
+                Unpublish &amp; archive
               </button>
             </span>
           )}
         </Banner>
       ) : (
-        <Banner kind="info">
-          {versions.length > 0 && (
-            <div style={{ marginBottom: 6 }}>
-              <b>Revision {versions.length + 1}</b> — reopened by {versions[versions.length - 1].revisedBy} on {fmtDate(versions[versions.length - 1].revisedAt.slice(0, 10))}:{' '}
-              {versions[versions.length - 1].reason}
-              {versions.some((v) => v.status === 'published') &&
-                ' The client portal keeps showing the previously published version until this revision is approved and published again.'}
-            </div>
-          )}
-          {saved ? 'Draft report' : 'Not yet generated'} — figures below are computed live from the master register
-          {range.end >= today ? ' and will keep updating until the period ends and the report is approved' : ''}. Approve to freeze it into the archive.
+        <Banner kind="warn">
+          {versions.length ? `Reopened for revision ${versions.length + 1} and never approved again` : 'Never approved'} — the figures below are computed live from the current
+          records, not frozen.
+          {versions.some((v) => v.status === 'published') && !current?.publishedAt && ' The client portal still shows the last published version.'}
         </Banner>
       )}
-      {saved?.localOnly && <Banner kind="warn">This report is saved on this device only (shared report storage is not enabled yet). Other users and devices cannot see it.</Banner>}
-      {!sharedStorage.reports && !saved && <Banner kind="warn">Shared report storage is unavailable; saving will keep this report on this device only.</Banner>}
-
       {versions.length > 0 && (
         <div className="cv-card" style={{ marginBottom: 12 }}>
           <div className="cv-card-h">
@@ -273,129 +191,17 @@ export const ReportsPage: React.FC<{ type: ReportType }> = ({ type }) => {
               </li>
             ))}
           </ul>
-          {shownVersion && (
-            <Banner kind="warn">
-              Showing superseded version {shownVersion.version} (figures frozen on {fmtDate((shownVersion.approvedAt || shownVersion.revisedAt).slice(0, 10))}). It is not the current report.
-            </Banner>
-          )}
+          {shownVersion && <Banner kind="warn">Showing superseded version {shownVersion.version}. It is not the current report.</Banner>}
         </div>
       )}
-
-      <div className="cv-grid" style={{ gridTemplateColumns: editable && !shownVersion ? 'minmax(0,1fr) minmax(280px, 380px)' : 'minmax(0,1fr)', alignItems: 'start' }}>
-        <ReportDocument content={content} narrative={shownVersion ? shownVersion.narrative : approved ? saved!.narrative : narrative} title={title} report={saved} />
-        {editable && !shownVersion && (
-          <div className="cv-card" style={{ position: 'sticky', top: 80 }}>
-            <div className="cv-card-h">
-              <h3 className="cv-card-t">Narrative editor</h3>
-              <button type="button" className="cv-btn sm ghost" onClick={autofill} title="Fill empty sections from the computed data">
-                Auto-draft
-              </button>
-            </div>
-            <div className="cv-grid" style={{ gap: 10 }}>
-              {fields.map((f) => (
-                <label key={f.k} className="cv-field">
-                  <span>{f.label}</span>
-                  <textarea
-                    className="cv-textarea"
-                    value={narrative[f.k] || ''}
-                    onChange={(e) => {
-                      setNarrative({ ...narrative, [f.k]: e.target.value });
-                      setDirty(true);
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="cv-row" style={{ marginTop: 12 }}>
-              <button type="button" className="cv-btn" disabled={busy || (!dirty && !!saved)} onClick={() => saveDraft(saved?.status === 'review' ? 'review' : 'draft')}>
-                {busy ? 'Saving…' : saved ? 'Save Changes' : 'Generate Draft Report'}
-              </button>
-              {saved?.status !== 'review' && (
-                <button type="button" className="cv-btn" disabled={busy} onClick={() => saveDraft('review')}>
-                  Submit for review
-                </button>
-              )}
-              {isManager && saved?.status === 'review' && (
-                <button type="button" className="cv-btn" disabled={busy} onClick={() => saveDraft('draft')}>
-                  Return to draft
-                </button>
-              )}
-              {isManager && (
-                <button type="button" className="cv-btn primary" disabled={busy} onClick={() => setConfirmApprove(true)}>
-                  Approve & lock
-                </button>
-              )}
-            </div>
-            <div className="cv-dim" style={{ marginTop: 6 }}>
-              Workflow: Draft → For Review → Approved (locked) → Published to client portal → Archived. {isManager ? '' : 'Approval and publishing are done by a Project Manager.'}
-            </div>
-            {dirty && <div className="cv-dim" style={{ marginTop: 6 }}>Unsaved narrative changes.</div>}
-          </div>
-        )}
-      </div>
-      {!canEdit && !approved && <div className="cv-dim" style={{ marginTop: 8 }}>Read-only access.</div>}
-      {confirmPublish && (
+      {content ? <ReportDocument content={content} narrative={narrative} title={saved.title} report={saved} /> : <Empty>Loading…</Empty>}
+      {confirmArchive && (
         <ConfirmDialog
-          title={confirmPublish === 'published' ? 'Publish to the client portal?' : 'Archive this report?'}
-          message={
-            confirmPublish === 'published' ? (
-              <>
-                A client-safe copy of <b>{title}</b> will appear on the Executive &amp; Client Portal: executive summary, construction narrative, progress figures,
-                completed / ongoing / upcoming construction activities and milestones. Responsible persons, internal notes, issues, corrective actions and
-                production details are <b>not</b> published.
-              </>
-            ) : (
-              'The report stays locked in the internal archive and is removed from the client portal.'
-            )
-          }
-          confirmLabel={confirmPublish === 'published' ? 'Publish' : 'Archive'}
-          onConfirm={() => changePublishing(confirmPublish)}
-          onCancel={() => setConfirmPublish(null)}
-        />
-      )}
-      {confirmRevise && (
-        <ConfirmDialog
-          title="Revise this approved report?"
-          message={
-            <>
-              <b>{title}</b> reopens as a draft with figures computed live from the current records. The approved version — its figures, narrative and
-              approval — is kept unchanged under <i>Earlier approved versions</i>. Approve the revision to lock it again
-              {saved?.status === 'published' ? '; the client portal keeps the published version until you publish the revision' : ''}.
-              <label className="cv-field" style={{ marginTop: 10 }}>
-                <span>Reason for the revision *</span>
-                <textarea
-                  className="cv-textarea"
-                  aria-label="Reason for the revision"
-                  value={reviseReason}
-                  onChange={(e) => setReviseReason(e.target.value)}
-                  placeholder="e.g. Episodes 1–5 completed and weekly reports for November 16–29 added"
-                />
-              </label>
-              {!reviseReason.trim() && <div className="cv-dim">A reason is required.</div>}
-            </>
-          }
-          confirmLabel="Reopen for revision"
-          onConfirm={revise}
-          onCancel={() => setConfirmRevise(false)}
-        />
-      )}
-      {confirmApprove && (
-        <ConfirmDialog
-          title="Approve and lock this report?"
-          message={
-            <>
-              The current figures for <b>{title}</b> will be frozen and archived. Approved reports cannot be edited or deleted, and later changes to the master
-              schedule will not alter them.
-              {range.end > today && (
-                <div style={{ marginTop: 8 }} className="cv-late">
-                  This period has not ended yet ({fmtDate(range.end)}). Approving now freezes partial-period figures.
-                </div>
-              )}
-            </>
-          }
-          confirmLabel="Approve & lock"
-          onConfirm={approve}
-          onCancel={() => setConfirmApprove(false)}
+          title="Unpublish and archive this report?"
+          message="The report stays locked in the archive and is removed from the client portal."
+          confirmLabel="Archive"
+          onConfirm={archive}
+          onCancel={() => setConfirmArchive(false)}
         />
       )}
     </div>
@@ -564,13 +370,27 @@ const ProgressStrip: React.FC<{ c: ReportContent }> = ({ c }) => (
   </div>
 );
 
-export const ReportDocument: React.FC<{ content: ReportContent; narrative: ReportNarrative; title: string; report?: ProjectReport; printMode?: boolean }> = ({
+export const ReportDocument: React.FC<{ content: ReportContent; narrative: ReportNarrative; title: string; report?: ProjectReport; printMode?: boolean; appendix?: boolean }> = ({
   content: c,
   narrative: n,
   title,
   report,
+  appendix,
 }) => (
   <article className="cv-doc">
+    {appendix ? (
+      <header className="cv-doc-head" style={{ alignItems: 'center' }}>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <div className="cv-h1" style={{ fontSize: 20 }}>
+            {title}
+          </div>
+          <div className="cv-dim">
+            Period {fmtRange(c.periodStart, c.periodEnd)} · Computed {fmtDate(c.generatedAt.slice(0, 10))}
+          </div>
+        </div>
+        <HealthBadge level={c.metrics.health} />
+      </header>
+    ) : (
     <header className="cv-doc-head">
       <img src={LOGO_SVG} alt="Convengers emblem" />
       <div style={{ flex: 1, minWidth: 200 }}>
@@ -585,8 +405,9 @@ export const ReportDocument: React.FC<{ content: ReportContent; narrative: Repor
       </div>
       <HealthBadge level={c.metrics.health} />
     </header>
+    )}
 
-    {c.kind === 'weekly' ? <WeeklyBody c={c} n={n} /> : <MonthlyBody c={c} n={n} />}
+    {c.kind === 'weekly' ? <WeeklyBody c={c} n={n} appendix={appendix} /> : <MonthlyBody c={c} n={n} appendix={appendix} />}
 
     <p className="cv-dim" style={{ marginTop: 18, borderTop: '1px solid var(--cv-line)', paddingTop: 8 }}>
       Figures are computed from the Convengers master project database. Actual accomplishment is the working-day weighted average of recorded scope
@@ -595,10 +416,14 @@ export const ReportDocument: React.FC<{ content: ReportContent; narrative: Repor
   </article>
 );
 
-const WeeklyBody: React.FC<{ c: WeeklyContent; n: ReportNarrative }> = ({ c, n }) => (
+const WeeklyBody: React.FC<{ c: WeeklyContent; n: ReportNarrative; appendix?: boolean }> = ({ c, n, appendix }) => (
   <>
-    <h2>Executive summary</h2>
-    <Narr text={n.executiveSummary} fallback={c.autoSummary} />
+    {!appendix && (
+      <>
+        <h2>Executive summary</h2>
+        <Narr text={n.executiveSummary} fallback={c.autoSummary} />
+      </>
+    )}
     <ProgressStrip c={c} />
     {c.daily && <DailyReportsSection d={c.daily} heading="Daily Construction Reports" />}
     <h2>Construction accomplishments</h2>
@@ -638,10 +463,14 @@ const WeeklyBody: React.FC<{ c: WeeklyContent; n: ReportNarrative }> = ({ c, n }
   </>
 );
 
-const MonthlyBody: React.FC<{ c: MonthlyContent; n: ReportNarrative }> = ({ c, n }) => (
+const MonthlyBody: React.FC<{ c: MonthlyContent; n: ReportNarrative; appendix?: boolean }> = ({ c, n, appendix }) => (
   <>
-    <h2>1. Executive summary</h2>
-    <Narr text={n.executiveSummary} fallback={c.autoSummary} />
+    {!appendix && (
+      <>
+        <h2>1. Executive summary</h2>
+        <Narr text={n.executiveSummary} fallback={c.autoSummary} />
+      </>
+    )}
     <h2>2. Overall project performance</h2>
     <ProgressStrip c={c} />
     <p className="cv-dim">Health: {c.metrics.healthReasons.join(' · ')}</p>

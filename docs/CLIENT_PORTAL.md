@@ -14,6 +14,8 @@ Internal records are not duplicated. Each publishable item carries a client visi
 
 The *Publishing* module shows a *Client visibility* column. Editing an internal record never changes what is on the portal; only *Publish* (or the automatic production copy, which is redacted first) does.
 
+**Weekly and monthly reports** are published from **Reports** (a manager, after approval). The portal gets a client-safe copy of the text and the figures frozen at approval, one record per period (`W-<monday>` / `M-<yyyy-mm>`). A report prepared in the earlier Weekly & Monthly Reports format and published before is replaced, not duplicated, when the same period is published from Reports. *Publishing → Reports* lists every weekly and monthly report with its portal status.
+
 ## Sections
 
 | Section | What clients see |

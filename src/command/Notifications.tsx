@@ -17,7 +17,7 @@ import { buildEdu, eduAlerts, TRIGGER_LABEL } from '../domain/eduContent.ts';
 import { useCommand } from './context.tsx';
 import { Card, Empty, Banner } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
-import { documentStore, publicationStore, eventStore, dailyReportStore } from '../firebase/opsStores.ts';
+import { documentStore, publicationStore, eventStore, dailyReportStore, narrativeStore } from '../firebase/opsStores.ts';
 import { useNarrativeSchedule } from './narrativeApi.ts';
 import { useUserPrefs } from '../firebase/userPrefsStore.ts';
 import {
@@ -64,7 +64,8 @@ export function useNotifications(): NotifApi {
 }
 
 export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { register, reports, user, today, actions } = useCommand();
+  const { register, user, today, actions } = useCommand();
+  const narr = useStore(narrativeStore);
   const docs = useStore(documentStore);
   const pubs = useStore(publicationStore);
   const events = useStore(eventStore);
@@ -118,7 +119,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     () =>
       buildNotifications({
         register,
-        reports,
+        reviewReports: narr.items.map((n) => ({ id: n.id, title: `${n.reference} · ${n.title}`, type: n.type, status: n.status, updatedAt: n.updatedAt, route: `narrative/archive/${n.id}` })),
         publications: pubs.items,
         documents: docs.items,
         events: events.items,
@@ -129,7 +130,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         prefs: up.state.prefs,
         today,
       }),
-    [register, reports, pubs.items, docs.items, events.items, daily.loaded, daily.items, sched.dailyReporter, prodAlerts, user.name, user.email, user.role, user.id, up.state.prefs, today]
+    [register, narr.items, pubs.items, docs.items, events.items, daily.loaded, daily.items, sched.dailyReporter, prodAlerts, user.name, user.email, user.role, user.id, up.state.prefs, today]
   );
   const readSet = useMemo(() => new Set(up.state.readKeys), [up.state.readKeys]);
   const unread = items.filter((n) => !readSet.has(n.key)).length;

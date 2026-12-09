@@ -110,6 +110,28 @@ export interface NarrativeRevision {
   sections?: NarrativeSection[];
 }
 
+/**
+ * An approved (or final) version superseded by a revision. Kept unchanged for
+ * the audit trail: the text, figures and frozen data tables as approved.
+ */
+export interface NarrativeVersion {
+  version: number;
+  status: NarrativeStatus;
+  sections: NarrativeSection[];
+  figures: NarrativeFigures;
+  /** Frozen data tables of the version (weekly / monthly reports). */
+  data?: unknown;
+  approvedBy?: string;
+  approvedAt?: string;
+  finalizedBy?: string;
+  finalizedAt?: string;
+  publishedBy?: string;
+  publishedAt?: string;
+  revisedAt: string;
+  revisedBy: string;
+  reason: string;
+}
+
 export interface NarrativeReport {
   id: string;
   reference: string;
@@ -141,6 +163,17 @@ export interface NarrativeReport {
   approvedAt?: string;
   finalizedBy?: string;
   finalizedAt?: string;
+  /**
+   * Weekly and monthly reports: the data tables (progress, activities,
+   * production, milestones, issues, look-ahead) frozen when the report is
+   * approved. Drafts compute them live from the records.
+   */
+  data?: unknown;
+  /** Earlier approved versions, appended when a manager revises the report (never edited). */
+  versions?: NarrativeVersion[];
+  /** Set while a client-safe copy is on the client portal (portal record `portalReportId`). */
+  publishedAt?: string;
+  publishedBy?: string;
   createdAt: string;
   updatedAt: string;
   updatedBy: string;

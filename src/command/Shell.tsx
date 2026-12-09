@@ -16,7 +16,6 @@ import {
   FileText,
   ChartColumn,
   TriangleAlert,
-  Archive as ArchiveIcon,
   Settings as SettingsIcon,
   Package,
   FolderOpen,
@@ -30,7 +29,6 @@ import {
   ClipboardPen,
   Bell,
   CalendarDays,
-  BookOpenText,
   CalendarRange,
   type LucideIcon,
   Link2,
@@ -50,10 +48,8 @@ import { Gantt } from './Gantt.tsx';
 import { Milestones } from './Milestones.tsx';
 import { DeckHost } from './DeckHost.tsx';
 import { resolveRoute, type Route } from '../domain/routes.ts';
-import { ReportsPage } from './Reports.tsx';
 import { Analytics, Forecast } from './Analytics.tsx';
 import { AttentionList, IssueLog, Accountability } from './Issues.tsx';
-import { Archive } from './Archive.tsx';
 import { Settings } from './Settings.tsx';
 import { ExecutiveDashboard } from './ExecutiveDashboard.tsx';
 import { NotificationsPage, useNotifications } from './Notifications.tsx';
@@ -225,26 +221,15 @@ const RAW_SECTIONS: Section[] = [
     ],
   },
   {
-    id: 'reports',
-    num: '08',
-    label: 'Weekly & Monthly Reports',
-    title: 'Weekly & Monthly Reports',
-    sub: 'Data-driven reports consolidated from the master project database. Edit the narrative, approve to lock, export to PDF, CSV or JSON.',
-    tabs: [
-      { id: 'weekly', label: 'Weekly report' },
-      { id: 'monthly', label: 'Monthly report' },
-      { id: 'summary', label: 'Summary reports' },
-    ],
-  },
-  {
     id: 'narrative',
     num: '00',
-    label: 'Narrative Reports',
-    title: 'Automated Narrative Reports',
-    sub: 'Daily, weekly, monthly, milestone, activity, status and project summary narratives written from the recorded project data. Review, edit, approve, and export to PDF or Word.',
+    label: 'Reports',
+    title: 'Project Reports',
+    sub: 'Daily, weekly, monthly, milestone, activity, status and project summary reports written from the recorded project data. Weekly and monthly reports carry the data tables, which are frozen on approval. Review, edit, approve, revise, publish a client-safe copy to the client portal, and export to PDF, Word or CSV.',
     tabs: [
       { id: 'generate', label: 'Generate' },
       { id: 'archive', label: 'Report Archive' },
+      { id: 'summary', label: 'Summary reports', module: 'reports' },
       { id: 'schedule', label: 'Schedule' },
     ],
   },
@@ -254,13 +239,6 @@ const RAW_SECTIONS: Section[] = [
     label: 'Document Repository',
     title: 'Internal Document Repository',
     sub: 'Site reports, weekly and monthly reports, meeting minutes, construction documents, drawings, procurement records, approvals and attachments.',
-  },
-  {
-    id: 'archive',
-    num: '11',
-    label: 'Project Records Archive',
-    title: 'Project Records Archive',
-    sub: 'Historical weekly and monthly reports by year and month, plus progress snapshot history.',
   },
   {
     id: 'overview',
@@ -332,10 +310,8 @@ const ORDER: [string, string][] = [
   ['edu', 'Production'],
   ['analytics', 'Monitoring'],
   ['issues', 'Monitoring'],
-  ['reports', 'Reports & Documents'],
   ['narrative', 'Reports & Documents'],
   ['documents', 'Reports & Documents'],
-  ['archive', 'Reports & Documents'],
   ['overview', 'Reports & Documents'],
   ['publishing', 'Client Experience'],
   ['journey', 'Client Experience'],
@@ -365,10 +341,8 @@ const ICONS: Record<string, LucideIcon> = {
   overview: Presentation,
   tracker: ListChecks,
   timeline: ChartGantt,
-  reports: FileText,
   analytics: ChartColumn,
   issues: TriangleAlert,
-  archive: ArchiveIcon,
   settings: SettingsIcon,
   procurement: Package,
   documents: FolderOpen,
@@ -378,7 +352,7 @@ const ICONS: Record<string, LucideIcon> = {
   journey: Box,
   roles: ShieldCheck,
   site: ClipboardPen,
-  narrative: BookOpenText,
+  narrative: FileText,
   prodcal: CalendarRange,
   palign: Link2,
   edu: BookOpen,
@@ -427,8 +401,6 @@ export function renderSectionBody(
         return <Publishing tab={tab?.id} />;
       case 'timeline':
         return <Gantt />;
-      case 'reports':
-        return tab?.id === 'summary' ? <SummaryReports /> : <ReportsPage key={tab?.id} type={tab?.id === 'monthly' ? 'monthly' : 'weekly'} />;
       case 'analytics':
         return tab?.id === 'forecast' ? <Forecast /> : <Analytics />;
       case 'journey':
@@ -445,11 +417,10 @@ export function renderSectionBody(
         if (tab?.id === 'shoots') return <AlignmentView />;
         return <ProductionAlignmentAdmin key={tab?.id} tab={tab?.id} param={route.param} />;
       case 'narrative':
+        if (tab?.id === 'summary') return <SummaryReports />;
         return <NarrativeReports key={`${tab?.id}:${route.param || ''}`} tab={tab?.id} param={route.param} />;
       case 'issues':
         return tab?.id === 'log' ? <IssueLog /> : tab?.id === 'owners' ? <Accountability /> : <AttentionList />;
-      case 'archive':
-        return <Archive />;
       case 'settings':
         return tab?.id === 'sync' ? <SyncPanel /> : <Settings />;
       default:

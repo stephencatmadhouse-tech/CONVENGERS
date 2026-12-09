@@ -2,7 +2,8 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * 11 — PROJECT ARCHIVE: historical reports by year & month + snapshots.
+ * Report archive parts: weekly and monthly reports in the earlier format
+ * (read-only) and the progress snapshot history.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -10,14 +11,21 @@ import { useCommand } from './context.tsx';
 import { ProjectReport } from '../types/index.ts';
 import { ReportContent, reportToCsv } from '../domain/reports.ts';
 import { fmtDate, fmtRange, monthLabel } from '../domain/dates.ts';
-import { Card, Empty, Banner, downloadFile, Modal, pct } from './ui.tsx';
+import { Card, Empty, downloadFile, pct } from './ui.tsx';
 import { ReportDocument, ReportStatusStamp } from './Reports.tsx';
 import { plural } from '../utils/plural.ts';
+import { useStore } from '../firebase/useStore.ts';
+import { narrativeStore } from '../firebase/opsStores.ts';
 
-export const Archive: React.FC = () => {
+/**
+ * Weekly and monthly reports prepared in the earlier Weekly & Monthly Reports
+ * format. They are kept unchanged and read-only (approved ones with the
+ * figures frozen at approval) and open in a read-only view.
+ */
+export const EarlierReports: React.FC = () => {
   const { reports, snapshots, actions, isAdmin } = useCommand();
+  const nar = useStore(narrativeStore);
   const [onlyApproved, setOnlyApproved] = useState(false);
-  const [viewing, setViewing] = useState<ProjectReport | null>(null);
   const list = reports.filter((r) => !onlyApproved || !!r.frozen);
 
   const tree = useMemo(() => {
@@ -42,37 +50,33 @@ export const Archive: React.FC = () => {
   const exportAll = () => {
     downloadFile(
       `Convengers_Report_Archive_${new Date().toISOString().slice(0, 10)}.json`,
-      JSON.stringify({ app: 'convengers-bahay-build', kind: 'archive', exportedAt: new Date().toISOString(), reports, snapshots }, null, 2),
+      JSON.stringify({ app: 'convengers-bahay-build', kind: 'archive', exportedAt: new Date().toISOString(), reports, narrativeReports: nar.items, snapshots }, null, 2),
       'application/json'
     );
   };
 
-  const printReport = (r: ProjectReport) => {
-    if (!r.frozen) {
-      actions.navigate(`reports/${r.type}/id=${r.id}`);
-      return;
-    }
+  const printReport = (r: ProjectReport) =>
     actions.printElement(() => <ReportDocument content={r.frozen as ReportContent} narrative={r.narrative} title={r.title} report={r} printMode />, r.title);
-  };
 
   return (
-    <div className="cv-grid" style={{ gap: 14 }}>
-      <Banner kind="info">
-        Approved reports are frozen at approval and cannot be edited or deleted, so later changes to the master schedule never alter them. Drafts are listed
-        for reference and open in the live report editor.
-      </Banner>
-      <div className="cv-filters">
-        <label className="cv-row" style={{ fontSize: 13 }}>
-          <input type="checkbox" checked={onlyApproved} onChange={(e) => setOnlyApproved(e.target.checked)} /> Approved reports only
-        </label>
-        <span className="cv-spacer" />
+    <Card
+      title="Earlier weekly & monthly reports"
+      note="Prepared before weekly and monthly reports moved into Reports · kept unchanged and read-only"
+      actions={
         <button type="button" className="cv-btn sm" onClick={exportAll}>
-          ⬇ Export archive (JSON)
+          ⬇ Export whole archive (JSON)
         </button>
-      </div>
+      }
+    >
+      <label className="cv-row" style={{ fontSize: 13, marginBottom: 8 }}>
+        <input type="checkbox" checked={onlyApproved} onChange={(e) => setOnlyApproved(e.target.checked)} /> Approved reports only
+      </label>
       {tree.length ? (
         tree.map((y) => (
-          <Card key={y.year} title={`${y.year}`} note={plural(y.months.reduce((s, m) => s + m.reports.length, 0), 'report')}>
+          <div key={y.year} style={{ marginBottom: 10 }}>
+            <div className="cv-strong" style={{ marginBottom: 4 }}>
+              {y.year} · {plural(y.months.reduce((s, m) => s + m.reports.length, 0), 'report')}
+            </div>
             {y.months.map((m) => (
               <div key={m.key} style={{ marginBottom: 12 }}>
                 <div className="cv-kpi-l" style={{ marginBottom: 6 }}>
@@ -87,23 +91,20 @@ export const Archive: React.FC = () => {
                           {r.type === 'weekly' ? 'Weekly' : 'Monthly'} · {fmtRange(r.periodStart, r.periodEnd)} ·{' '}
                           {r.approvedAt ? `approved ${fmtDate(r.approvedAt.slice(0, 10))} by ${r.approvedBy}${r.status === 'published' ? ' · on client portal' : r.status === 'archived' ? ' · archived' : ''}` : `${r.status === 'review' ? 'for review' : 'draft'} updated ${fmtDate(r.updatedAt.slice(0, 10))}`}
                           {r.frozen ? ` · actual ${pct((r.frozen as ReportContent).metrics.actualPct)}` : ''}
+                          {r.versions?.length ? ` · ${plural(r.versions.length, 'earlier version')}` : ''}
                           {r.localOnly ? ' · this device only' : ''}
                         </div>
                       </div>
                       <div className="cv-row" style={{ gap: 4 }}>
                         <ReportStatusStamp report={r} />
-                        {r.frozen ? (
-                          <button type="button" className="cv-btn sm" onClick={() => setViewing(r)}>
-                            View
-                          </button>
-                        ) : (
-                          <button type="button" className="cv-btn sm" onClick={() => actions.navigate(`reports/${r.type}/id=${r.id}`)}>
-                            Open draft
+                        <button type="button" className="cv-btn sm" onClick={() => actions.navigate(`narrative/archive/legacy=${r.id}`)}>
+                          View
+                        </button>
+                        {r.frozen && (
+                          <button type="button" className="cv-btn sm ghost" onClick={() => printReport(r)} aria-label={`Print ${r.title}`}>
+                            🖨
                           </button>
                         )}
-                        <button type="button" className="cv-btn sm ghost" onClick={() => printReport(r)}>
-                          🖨
-                        </button>
                         {r.frozen && (
                           <button type="button" className="cv-btn sm ghost" onClick={() => downloadFile(`Convengers_${r.id}.csv`, reportToCsv(r.frozen as ReportContent, r.title), 'text/csv;charset=utf-8')}>
                             CSV
@@ -116,7 +117,7 @@ export const Archive: React.FC = () => {
                         >
                           JSON
                         </button>
-                        {isAdmin && !r.frozen && (
+                        {isAdmin && !r.frozen && !r.versions?.length && (
                           <button type="button" className="cv-btn sm danger" onClick={() => actions.deleteReport(r.id)}>
                             Delete draft
                           </button>
@@ -127,63 +128,55 @@ export const Archive: React.FC = () => {
                 </div>
               </div>
             ))}
-          </Card>
+          </div>
         ))
       ) : (
-        <Empty>No reports have been saved yet. Generate a weekly or monthly report in “Weekly & Monthly Reports”.</Empty>
+        <Empty>No reports in the earlier format.</Empty>
       )}
+    </Card>
+  );
+};
 
-      <Card title="Progress History" note="Daily point-in-time records used for trends. Read-only.">
-        {snapshots.length ? (
-          <div className="cv-table-wrap" style={{ maxHeight: 360 }}>
-            <table className="cv-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th className="num">Actual</th>
-                  <th className="num">Planned</th>
-                  <th className="num">Completed</th>
-                  <th className="num">Ongoing</th>
-                  <th className="num">Delayed</th>
-                  <th>Captured by</th>
+/** Daily point-in-time progress records (used for trends and the report figures). */
+export const ProgressHistory: React.FC = () => {
+  const { snapshots } = useCommand();
+  return (
+    <Card title="Progress History" note="Daily point-in-time records used for trends. Read-only.">
+      {snapshots.length ? (
+        <div className="cv-table-wrap" style={{ maxHeight: 360 }}>
+          <table className="cv-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th className="num">Actual</th>
+                <th className="num">Planned</th>
+                <th className="num">Completed</th>
+                <th className="num">Ongoing</th>
+                <th className="num">Delayed</th>
+                <th>Captured by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...snapshots].reverse().map((s) => (
+                <tr key={s.id}>
+                  <td className="nowrap cv-strong">{fmtDate(s.date)}</td>
+                  <td className="num">{s.actualPct}%</td>
+                  <td className="num">{s.plannedPct}%</td>
+                  <td className="num">{s.counts.completed}</td>
+                  <td className="num">{s.counts.ongoing}</td>
+                  <td className="num">{s.counts.delayed}</td>
+                  <td className="cv-dim">
+                    {s.capturedBy}
+                    {s.localOnly ? ' · this device only' : ''}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {[...snapshots].reverse().map((s) => (
-                  <tr key={s.id}>
-                    <td className="nowrap cv-strong">{fmtDate(s.date)}</td>
-                    <td className="num">{s.actualPct}%</td>
-                    <td className="num">{s.plannedPct}%</td>
-                    <td className="num">{s.counts.completed}</td>
-                    <td className="num">{s.counts.ongoing}</td>
-                    <td className="num">{s.counts.delayed}</td>
-                    <td className="cv-dim">
-                      {s.capturedBy}
-                      {s.localOnly ? ' · this device only' : ''}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty>No snapshots yet.</Empty>
-        )}
-      </Card>
-      {viewing && (
-        <Modal
-          title={viewing.title}
-          onClose={() => setViewing(null)}
-          width={1100}
-          footer={
-            <button type="button" className="cv-btn" onClick={() => printReport(viewing)}>
-              Export PDF
-            </button>
-          }
-        >
-          <ReportDocument content={viewing.frozen as ReportContent} narrative={viewing.narrative} title={viewing.title} report={viewing} />
-        </Modal>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty>No snapshots yet.</Empty>
       )}
-    </div>
+    </Card>
   );
 };

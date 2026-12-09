@@ -421,7 +421,8 @@ service cloud.firestore {
         && incoming().preparedById is string
         && incoming().sections is list && incoming().sections.size() <= 12
         && incoming().revisions is list && incoming().revisions.size() <= 200
-        && incoming().original is map;
+        && incoming().original is map
+        && incoming().get('versions', []) is list && incoming().get('versions', []).size() <= 50;
     }
     function nrUnchangedCore() {
       return incoming().id == existing().id
@@ -432,21 +433,55 @@ service cloud.firestore {
         && incoming().periodEnd == existing().periodEnd
         && incoming().createdAt == existing().createdAt;
     }
+    // Approved versions are append-only: only a revision adds one, nothing edits or removes them
+    function nrVersionsKept() {
+      return incoming().get('versions', []) == existing().get('versions', []);
+    }
+    // Frozen data tables and the publication marker are set only by managers (approve / publish)
+    function nrManagerFieldsKept() {
+      return incoming().get('data', null) == existing().get('data', null)
+        && incoming().get('publishedAt', null) == existing().get('publishedAt', null);
+    }
+    // Revise: an approved or final report reopens as a draft; the approved version is appended unchanged
+    function nrRevision(n) {
+      return existing().status in ['approved', 'final'] && incoming().status == 'draft'
+        && incoming().versions is list && incoming().versions.size() == n + 1
+        && incoming().versions == existing().get('versions', []).concat([incoming().versions[n]])
+        && incoming().versions[n].sections == existing().sections
+        && incoming().versions[n].get('data', null) == existing().get('data', null)
+        && incoming().versions[n].reason is string && incoming().versions[n].reason.size() > 0
+        && incoming().get('data', null) == null
+        && incoming().get('approvedBy', null) == null && incoming().get('finalizedBy', null) == null
+        && incoming().get('publishedAt', null) == null;
+    }
+    // A final report stays locked; a manager may only record publishing / unpublishing it
+    function nrPublishOnly() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['publishedAt', 'publishedBy', 'updatedAt', 'updatedBy', 'revisions'])
+        && incoming().revisions.size() >= existing().revisions.size();
+    }
     match /narrativeReports/{id} {
       allow read: if isInternal();
       allow create: if isStaff() && isValidId(id) && incoming().id == id && nrValid()
         && incoming().preparedById == request.auth.uid && incoming().status == 'draft'
-        && incoming().get('approvedBy', null) == null && incoming().get('finalizedBy', null) == null;
+        && incoming().get('approvedBy', null) == null && incoming().get('finalizedBy', null) == null
+        && incoming().get('data', null) == null && incoming().get('versions', []).size() == 0
+        && incoming().get('publishedAt', null) == null;
       allow update: if nrValid() && nrUnchangedCore() && (
-        // staff: edit a draft and submit it for review (no approval fields)
+        // staff: edit a draft and submit it for review (no approval, frozen data, versions or publication)
         (isStaff() && existing().status == 'draft' && incoming().status in ['draft', 'review']
           && incoming().get('approvedBy', null) == existing().get('approvedBy', null)
-          && incoming().get('finalizedBy', null) == existing().get('finalizedBy', null))
-        // managers: review, approve, return, finalise — a final report is locked
-        || (isManager() && existing().status != 'final')
+          && incoming().get('finalizedBy', null) == existing().get('finalizedBy', null)
+          && nrVersionsKept() && nrManagerFieldsKept())
+        // managers: review, approve (freezes the data tables), return, finalise, publish — versions untouched
+        || (isManager() && existing().status != 'final' && nrVersionsKept())
+        // managers: revise an approved / final report, keeping the approved version
+        || (isManager() && nrRevision(existing().get('versions', []).size()))
+        // managers: publish / unpublish a final report
+        || (isManager() && existing().status == 'final' && nrPublishOnly())
         || isAdmin()
       );
-      allow delete: if isAdmin() || (isStaff() && existing().preparedById == request.auth.uid && existing().status == 'draft');
+      allow delete: if isAdmin() || (isStaff() && existing().preparedById == request.auth.uid && existing().status == 'draft'
+        && existing().get('versions', []).size() == 0);
     }
     match /narrativeConfig/{id} {
       allow read: if isInternal();

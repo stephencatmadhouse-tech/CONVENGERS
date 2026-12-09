@@ -18,7 +18,6 @@ import {
   NotificationPrefs,
   NotificationType,
   ProjectDocument,
-  ProjectReport,
   Publication,
   UserRole,
 } from '../types/index.ts';
@@ -114,7 +113,8 @@ function isMe(by: string | undefined, v: Viewer): boolean {
 
 export interface NotificationInput {
   register: RegisterActivity[];
-  reports?: ProjectReport[];
+  /** Reports waiting for approval (Reports section): weekly, monthly and other narrative reports. */
+  reviewReports?: { id: string; title: string; type: string; status: string; updatedAt: string; route: string }[];
   publications?: Publication[];
   documents?: ProjectDocument[];
   events?: CalendarEvent[];
@@ -322,7 +322,7 @@ export function buildNotifications(input: NotificationInput): AppNotification[] 
 
   // Reports / publications waiting for approval or client sign-off (managers decide these)
   if (scope === 'all') {
-    (input.reports || []).forEach((r) => {
+    (input.reviewReports || []).forEach((r) => {
       if (r.status !== 'review') return;
       const since = isoDateOf(r.updatedAt);
       const d = since ? diffDays(since, today) : 0;
@@ -332,10 +332,10 @@ export function buildNotifications(input: NotificationInput): AppNotification[] 
           type: 'verification',
           priority: 'MEDIUM',
           title: r.title || 'Report for review',
-          detail: `${r.type === 'monthly' ? 'Monthly' : 'Weekly'} report waiting for approval for ${plural(d, 'day')}`,
+          detail: `${r.type === 'monthly' ? 'Monthly' : r.type === 'weekly' ? 'Weekly' : 'Narrative'} report waiting for approval for ${plural(d, 'day')}`,
           date: since,
           action: 'Review and approve (or return) the report',
-          route: `reports/${r.type === 'monthly' ? 'monthly' : 'weekly'}`,
+          route: r.route,
         });
     });
     (input.publications || []).forEach((p) => {

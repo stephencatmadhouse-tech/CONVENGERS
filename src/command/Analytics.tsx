@@ -13,12 +13,19 @@ import { plannedCurve } from '../domain/metrics.ts';
 import { buildOutlook, OutlookClass } from '../domain/attention.ts';
 import { addDays, diffDays, fmtDate, fmtRange, monthLabel, monthRange } from '../domain/dates.ts';
 import { snapshotAt } from '../domain/reports.ts';
+import { useReportLink } from './Reports.tsx';
+import { useStore } from '../firebase/useStore.ts';
+import { narrativeStore } from '../firebase/opsStores.ts';
+import { portalReportId } from '../domain/reportRecords.ts';
+import { NARRATIVE_STATUS_LABEL } from '../domain/narrative.ts';
 import { Card, Kpi, LineChart, BarChart, ProgressBar, Empty, Banner, StatusPill, Pill, pct, STATUS_HEX, kindColor } from './ui.tsx';
 import { PROJECT_START, toIsoDate } from '../utils/calculations.ts';
 import { plural } from '../utils/plural.ts';
 
 export const Analytics: React.FC = () => {
   const { register, metrics: m, snapshots, today, actions, reports } = useCommand();
+  const reportLink = useReportLink();
+  const nar = useStore(narrativeStore);
   const projStart = toIsoDate(PROJECT_START);
 
   const curve = useMemo(() => plannedCurve(register, projStart, m.targetCompletion, 7), [register, projStart, m.targetCompletion]);
@@ -67,7 +74,9 @@ export const Analytics: React.FC = () => {
       const snapOk = snap && snap.date >= cur.start;
       const actual = cur.end >= today ? m.actualPct : snapOk ? snap!.actualPct : null;
       const planned = curve.length ? plannedAtFromCurve(register, endIso) : 0;
-      const rep = reports.find((r) => r.id === `M-${cur.key}`);
+      const key = cur.key;
+      const nr = nar.items.find((n) => n.type === 'monthly' && !n.subjectId && portalReportId(n) === `M-${key}`);
+      const rep = nr ? { status: nr.publishedAt ? 'published' : NARRATIVE_STATUS_LABEL[nr.status].toLowerCase() } : reports.find((r) => r.id === `M-${key}`);
       rows.push({
         key: cur.key,
         planned,
@@ -82,7 +91,7 @@ export const Analytics: React.FC = () => {
       guard++;
     }
     return rows;
-  }, [projStart, today, snapshots, m, curve.length, register, reports]);
+  }, [projStart, today, snapshots, m, curve.length, register, reports, nar.items]);
 
   const byKind = useMemo(() => {
     const kinds: { k: string; label: string }[] = [
@@ -180,7 +189,7 @@ export const Analytics: React.FC = () => {
                     <td className="num">{r.completed ?? '—'}</td>
                     <td className="num">{r.delayed ?? '—'}</td>
                     <td>
-                      <button type="button" className="cv-btn sm ghost" onClick={() => actions.navigate(`reports/monthly/id=M-${r.key}`)}>
+                      <button type="button" className="cv-btn sm ghost" onClick={() => actions.navigate(reportLink('monthly', `${r.key}-01`))}>
                         {r.report || 'open'}
                       </button>
                     </td>

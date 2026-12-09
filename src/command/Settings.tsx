@@ -43,7 +43,7 @@ export const Settings: React.FC = () => {
             {(['reports', 'issues', 'snapshots'] as const).map((k) => (
               <div className="cv-li" key={k}>
                 <div className="cv-li-main">
-                  <div className="cv-li-t">{k === 'reports' ? 'Weekly & monthly reports' : k === 'issues' ? 'Issues, risks & decisions log' : 'Daily progress snapshots (trend history)'}</div>
+                  <div className="cv-li-t">{k === 'reports' ? 'Weekly & monthly reports (earlier format)' : k === 'issues' ? 'Issues, risks & decisions log' : 'Daily progress snapshots (trend history)'}</div>
                   <div className="cv-li-s">
                     {sharedStorage[k]
                       ? 'Shared Firestore collection.'

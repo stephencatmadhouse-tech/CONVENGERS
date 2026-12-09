@@ -11,7 +11,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useCommand } from './context.tsx';
 import { Publication, PublicationKind, PublishStatus } from '../types/index.ts';
-import { publicationStore, portalStore, clientConfigStore } from '../firebase/opsStores.ts';
+import { publicationStore, portalStore, clientConfigStore, narrativeStore } from '../firebase/opsStores.ts';
+import { hasDataTables, portalReportId } from '../domain/reportRecords.ts';
+import { NARRATIVE_STATUS_LABEL } from '../domain/narrative.ts';
 import { useClientConfig } from '../firebase/useClientConfig.ts';
 import { setDrivePublication } from '../drive/driveClient.ts';
 import { SecureImg } from '../drive/SecureMedia.tsx';
@@ -166,8 +168,10 @@ const LiveOverview: React.FC<{ pubs: Publication[]; portalCount: number; portalI
   portalItems,
 }) => {
   const { actions, reports } = useCommand();
+  const nar = useStore(narrativeStore);
   const by = (s: PublishStatus) => pubs.filter((p) => p.status === s).length;
-  const repPublished = reports.filter((r) => r.status === 'published').length;
+  const narPublished = nar.items.filter((n) => hasDataTables(n) && n.publishedAt);
+  const repPublished = narPublished.length + reports.filter((r) => r.status === 'published' && !narPublished.some((n) => portalReportId(n) === r.id)).length;
   return (
     <>
       <Card title="How information reaches the client portal" note="Internal records are never shown to external users directly">
@@ -445,29 +449,60 @@ const ItemsTab: React.FC<{
 
 const ReportsTab: React.FC = () => {
   const { reports, actions } = useCommand();
+  const nar = useStore(narrativeStore);
+  const current = nar.items.filter((n) => hasDataTables(n)).sort((a, b) => b.periodStart.localeCompare(a.periodStart));
+  // Reports prepared in the earlier format that no report in Reports has replaced
+  const earlier = reports.filter((r) => !current.some((n) => portalReportId(n) === r.id && (n.publishedAt || n.status === 'approved' || n.status === 'final')));
   return (
-    <Card title="Weekly & monthly reports" note="Reports are approved in Weekly & Monthly Reports, then published from there. Only a client-safe version is published.">
-      {reports.length ? (
-        <div className="cv-list">
-          {reports.map((r) => (
-            <div key={r.id} className="cv-li">
-              <div className="cv-li-main">
-                <div className="cv-li-t">{r.title}</div>
-                <div className="cv-li-s">
-                  {r.publishedAt ? `Published ${fmtDate(r.publishedAt.slice(0, 10))} by ${r.publishedBy}` : r.approvedAt ? `Approved ${fmtDate(r.approvedAt.slice(0, 10))}` : 'Not yet approved'}
+    <>
+      <Card title="Weekly & monthly reports" note="Reports are approved in Reports, then published from there. Only a client-safe version is published.">
+        {current.length ? (
+          <div className="cv-list">
+            {current.map((n) => (
+              <div key={n.id} className="cv-li">
+                <div className="cv-li-main">
+                  <div className="cv-li-t">{n.title}</div>
+                  <div className="cv-li-s">
+                    {n.publishedAt
+                      ? `On the client portal since ${fmtDate(n.publishedAt.slice(0, 10))}`
+                      : n.status === 'approved' || n.status === 'final'
+                      ? 'Approved, not published'
+                      : 'Not yet approved'}
+                    {n.versions?.length ? ` · rev. ${n.versions.length}` : ''}
+                  </div>
                 </div>
+                <Pill color={n.publishedAt ? '#7B4DFF' : undefined} label={n.publishedAt ? 'Published' : NARRATIVE_STATUS_LABEL[n.status]} />
+                <button type="button" className="cv-btn sm" onClick={() => actions.navigate(`narrative/archive/${n.id}`)}>
+                  Open
+                </button>
               </div>
-              <ReportStatusStamp report={r} />
-              <button type="button" className="cv-btn sm" onClick={() => actions.navigate(`reports/${r.type}/id=${r.id}`)}>
-                Open
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Empty>No reports yet.</Empty>
+            ))}
+          </div>
+        ) : (
+          <Empty>No weekly or monthly reports yet. Prepare them in Reports.</Empty>
+        )}
+      </Card>
+      {earlier.length > 0 && (
+        <Card title="Earlier reports" note="Prepared in the earlier report format. They can be read and exported; a report for the same period in Reports replaces them on the client portal.">
+          <div className="cv-list">
+            {earlier.map((r) => (
+              <div key={r.id} className="cv-li">
+                <div className="cv-li-main">
+                  <div className="cv-li-t">{r.title}</div>
+                  <div className="cv-li-s">
+                    {r.publishedAt ? `Published ${fmtDate(r.publishedAt.slice(0, 10))}` : r.approvedAt ? `Approved ${fmtDate(r.approvedAt.slice(0, 10))}` : 'Not yet approved'}
+                  </div>
+                </div>
+                <ReportStatusStamp report={r} />
+                <button type="button" className="cv-btn sm" onClick={() => actions.navigate(`narrative/archive/legacy=${r.id}`)}>
+                  Open
+                </button>
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
-    </Card>
+    </>
   );
 };
 
