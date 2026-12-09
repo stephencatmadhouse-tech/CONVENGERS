@@ -4,7 +4,7 @@
  *
  * EDUCATIONAL CONTENT — Episodes 1–24 (time-sensitive production coordination).
  * Tabs: Episode Overview · Episode Management · Time-Sensitive Episodes · Production Readiness ·
- *       Content Calendar · Pending Topics & Clarifications.
+ *       Shoot Timeline · Pending Topics & Clarifications.
  * Writes go to the existing records: episode dates / status / director and construction links through
  * the shared activity patch, production details through episodeProduction (edu, checklist, approvals).
  */
@@ -51,7 +51,6 @@ import {
 import { EDU_MEETING } from '../domain/eduSeed.ts';
 import { fmtDate, fmtRange, isValidIso } from '../domain/dates.ts';
 import { useEditing, useProductionData } from './ProductionAlignmentAdmin.tsx';
-import { ContentCalendar } from '../portal/ContentCalendar.tsx';
 import { newFileId, uploadToDrive, validateFile, openDriveFile } from '../drive/driveClient.ts';
 import { downloadFile } from './ui.tsx';
 import { LOGO_SVG } from '../constants/assets.ts';
@@ -1140,17 +1139,7 @@ const Readiness: React.FC<{ list: EduEpisode[]; onOpen: (id: string) => void }> 
 // Content calendar
 // ---------------------------------------------------------------------------
 const EduCalendar: React.FC<{ list: EduEpisode[]; onOpen: (id: string) => void }> = ({ list, onOpen }) => {
-  const { data } = useEdu();
-  const { isManager, canEdit, today, actions } = useCommand();
-  const ids = new Set(list.map((e) => e.id));
-  const calData = useMemo(
-    () => ({
-      ...data,
-      episodes: data.episodes.filter((e) => ids.has(e.id)),
-      calendar: data.calendar ? { ...data.calendar, events: data.calendar.events.filter((ev) => ev.episodeId && ids.has(ev.episodeId)) } : data.calendar,
-    }),
-    [data] // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const { canEdit, today, actions } = useCommand();
   const upcoming = list.filter((e) => e.status !== 'Completed' && (e.confirmed || e.proposed || e.target) && (e.confirmed || e.proposed || e.target)!.end >= today);
   const dependent = list.filter((e) => e.classification === 'time' && e.status !== 'Completed');
   return (
@@ -1197,12 +1186,25 @@ const EduCalendar: React.FC<{ list: EduEpisode[]; onOpen: (id: string) => void }
           </ul>
         </section>
       </div>
-      <ContentCalendar
-        data={calData}
-        viewer={{ mode: 'internal', canManage: isManager, canStaff: canEdit }}
-        actions={{ onViewEpisode: (i) => i.episodeId && actions.navigate(`edu/manage/ep=${encodeURIComponent(i.episodeId)}`), onNew: canEdit ? () => actions.navigate('prodcal/schedule') : undefined }}
-        note="Episode shoots and episode-linked production events. Use the types Educational segment, Film segment, Reshoot, Technical consultation and Content approval for episode events. Shooting dates are never set from construction dates alone."
-      />
+      <section className="cc-card">
+        <div className="cc-sec-h">
+          <h2>Episode shoots on the production calendar</h2>
+        </div>
+        <p className="cc-dim" style={{ margin: 0 }}>
+          Episode shoots and episode-linked production events are kept in one place — the Production &amp; Content Calendar, where they can be filtered by episode,
+          character, actor or director. Shooting dates are never set from construction dates alone.
+        </p>
+        <div className="cv-row" style={{ gap: 8, marginTop: 10 }}>
+          <button type="button" className="cv-btn sm primary" onClick={() => actions.navigate('prodcal/calendar')}>
+            Open the Production &amp; Content Calendar
+          </button>
+          {canEdit && (
+            <button type="button" className="cv-btn sm ghost" onClick={() => actions.navigate('prodcal/schedule')}>
+              Manage events
+            </button>
+          )}
+        </div>
+      </section>
     </>
   );
 };

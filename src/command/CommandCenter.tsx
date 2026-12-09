@@ -169,7 +169,7 @@ export const CommandCenter: React.FC = () => {
       {dataSync.state !== 'live' && (
         <Banner kind="warn">
           <b>{SYNC_LABEL[dataSync.state]?.label}.</b> {SYNC_LABEL[dataSync.state]?.detail}{' '}
-          <button type="button" className="cv-linkbtn" onClick={() => actions.navigate('sync')}>
+          <button type="button" className="cv-linkbtn" onClick={() => actions.navigate('settings/sync')}>
             Database Synchronization
           </button>
         </Banner>
@@ -350,7 +350,7 @@ const ExecutiveKpis: React.FC<{ criticalIssues: number; overdue: number; approva
         </div>
       </button>
 
-      <button type="button" role="listitem" className="cc2-kpi" onClick={() => actions.navigate('schedule/forecast')}>
+      <button type="button" role="listitem" className="cc2-kpi" onClick={() => actions.navigate('analytics/forecast')}>
         <div className="cc2-kpi-vis">
           <SpiGauge spi={spi} size={72} />
         </div>
@@ -377,7 +377,7 @@ const ExecutiveKpis: React.FC<{ criticalIssues: number; overdue: number; approva
         </div>
       </div>
 
-      <button type="button" role="listitem" className="cc2-kpi" onClick={() => (nextMs ? actions.openActivity(nextMs.id) : actions.navigate('milestones'))}>
+      <button type="button" role="listitem" className="cc2-kpi" onClick={() => (nextMs ? actions.openActivity(nextMs.id) : actions.navigate('tracker/milestones'))}>
         <Ring value={msPct} size={60} stroke={7} color={C.good} label={`${m.milestonesComplete} of ${m.milestonesTotal} milestones completed`}>
           <Flag size={18} aria-hidden />
         </Ring>
@@ -669,7 +669,7 @@ const TimelineSection: React.FC<{ range: { start: string; end: string }; ahead: 
             <button type="button" className="cv-btn sm primary" onClick={() => actions.openActivity(selected.id)}>
               Open record
             </button>
-            <button type="button" className="cv-btn sm" onClick={() => actions.navigate('milestones')}>
+            <button type="button" className="cv-btn sm" onClick={() => actions.navigate('tracker/milestones')}>
               Milestone Monitoring
             </button>
           </div>

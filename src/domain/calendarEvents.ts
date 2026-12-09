@@ -9,12 +9,12 @@
  * Asia/Manila.
  */
 
-import { CalendarEvent, ProcurementItem } from '../types/index.ts';
+import { CalendarEvent, ManpowerPlan, ProcurementItem } from '../types/index.ts';
 import { RegisterActivity } from './register.ts';
 import { isTurnover } from './notifications.ts';
 import { addDays, diffDays, fmtDate, isValidIso, weekRange } from './dates.ts';
 
-export type CalType = 'Milestone' | 'Construction' | 'Concrete pour' | 'Production' | 'Inspection' | 'Delivery' | 'Handover / turnover' | 'Report' | 'Announcement' | 'Manual';
+export type CalType = 'Milestone' | 'Construction' | 'Concrete pour' | 'Production' | 'Inspection' | 'Delivery' | 'Manpower' | 'Handover / turnover' | 'Report' | 'Announcement' | 'Manual';
 
 export const CAL_TYPES: { id: CalType; color: string }[] = [
   { id: 'Milestone', color: '#F5C518' },
@@ -23,6 +23,7 @@ export const CAL_TYPES: { id: CalType; color: string }[] = [
   { id: 'Production', color: '#7B4DFF' },
   { id: 'Inspection', color: '#FF9A1F' },
   { id: 'Delivery', color: '#121C5A' },
+  { id: 'Manpower', color: '#8A6D3B' },
   { id: 'Handover / turnover', color: '#4BE08A' },
   { id: 'Report', color: '#0B7A75' },
   { id: 'Announcement', color: '#E0213B' },
@@ -45,11 +46,16 @@ export interface CalItem {
   activityId?: string;
   manualId?: string;
   route?: string;
+  /** Workstream and register status of the source activity (for the calendar filters). */
+  workstream?: string;
+  status?: string;
 }
 
 export interface CalInput {
   register: RegisterActivity[];
   procurement?: ProcurementItem[];
+  /** Planned site manpower (shown on its start date, with the period in the detail). */
+  manpower?: ManpowerPlan[];
   manual?: CalendarEvent[];
   /** Narrative report preparation dates (scheduled) and prepared reports awaiting approval. */
   reports?: { id: string; date: string; title: string; sub: string; done: boolean; route?: string }[];
@@ -87,7 +93,7 @@ export function buildCalendar(input: CalInput): CalItem[] {
     const type = typeOf(r);
     const done = r.status === 'Completed';
     const sub = `${r.id} · ${r.workstream}`;
-    const base = { type, title: r.name, sub, owner: r.owner, done, activityId: r.id };
+    const base = { type, title: r.name, sub, owner: r.owner, done, activityId: r.id, workstream: r.workstream, status: r.status };
     const single = !r.finish || r.start === r.finish;
     if (r.kind === 'episode') {
       if (isValidIso(r.start)) out.push({ ...base, id: `${r.id}:shoot`, date: r.start, marker: 'Production', overdue: !done && r.start < today });
@@ -116,6 +122,25 @@ export function buildCalendar(input: CalInput): CalItem[] {
         overdue: !done && d < today,
         activityId: p.linkedActivityId,
         route: 'procurement',
+      });
+    });
+
+  (input.manpower || [])
+    .filter((m) => !m.archived && isValidIso(m.start))
+    .forEach((m) => {
+      const end = isValidIso(m.end) ? m.end : m.start;
+      out.push({
+        id: `MP:${m.id}`,
+        date: m.start,
+        type: 'Manpower',
+        marker: 'Manpower',
+        title: `Manpower: ${m.trade}${m.headcount ? ` (${m.headcount})` : ''}`,
+        sub: [end !== m.start ? `${fmtDate(m.start)} – ${fmtDate(end)}` : '', m.team, m.notes].filter(Boolean).join(' · ') || 'Planned manpower',
+        owner: m.team || '',
+        done: end < today,
+        overdue: false,
+        activityId: m.linkedActivityId,
+        route: 'calendar/manpower',
       });
     });
 

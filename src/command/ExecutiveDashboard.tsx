@@ -2,9 +2,10 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Executive Dashboard: solid KPI cards (each opens its filtered list) and
- * pill tabs — Overview, Project Health, Milestone Analysis,
- * Team / Contractor Performance and 60-Day Forecast.
+ * Executive views of the Dashboard section: solid KPI cards (each opens its
+ * filtered list) above the Executive overview, Project Health, Milestone
+ * Analysis and Team / Contractor Performance tabs. The 60-day forecast lives
+ * in the Project Calendar (Agenda), so it is not repeated here.
  * Every figure is derived from the master register; nothing is invented.
  */
 
@@ -26,19 +27,11 @@ import { useCommand } from './context.tsx';
 import { Card, Empty, Modal, StatusPill, ProgressBar, STATUS_HEX } from './ui.tsx';
 import { ChartBox } from './charts.tsx';
 import { useNotifications, PriorityChip } from './Notifications.tsx';
-import { ForecastPanel, EventDetail, useCalendarItems } from './CalendarPage.tsx';
+import { EventDetail, useCalendarItems } from './CalendarPage.tsx';
 import { RegisterActivity } from '../domain/register.ts';
 import { execKpis, streamHealth, ownerPerformance, milestoneRows, TIER_HEX, Tier, countBy } from '../domain/executive.ts';
 import { CAL_COLOR, CalItem, inRange } from '../domain/calendarEvents.ts';
 import { addDays, fmtDate, monthLabel, monthRange, weekRange } from '../domain/dates.ts';
-
-const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'health', label: 'Project Health' },
-  { id: 'milestones', label: 'Milestone Analysis' },
-  { id: 'team', label: 'Team / Contractor Performance' },
-  { id: 'forecast', label: '60-Day Forecast' },
-] as const;
 
 const STATUSES = ['Completed', 'Ongoing', 'Delayed', 'Upcoming', 'On Hold'] as const;
 
@@ -128,9 +121,8 @@ const KpiCard: React.FC<{ icon: LucideIcon; label: string; value: React.ReactNod
   </button>
 );
 
-export const ExecutiveDashboard: React.FC = () => {
-  const { register, today, route, actions } = useCommand();
-  const tab = TABS.find((t) => t.id === route.tab)?.id || 'overview';
+export const ExecutiveDashboard: React.FC<{ tab?: string }> = ({ tab = 'executive' }) => {
+  const { register, today, actions } = useCommand();
   const k = useMemo(() => execKpis(register, today), [register, today]);
   const [list, setList] = useState<ListSpec | null>(null);
   const cal = useCalendarItems();
@@ -171,18 +163,8 @@ export const ExecutiveDashboard: React.FC = () => {
         />
       </div>
 
-      <div className="ex-tabs" role="tablist" aria-label="Executive dashboard views">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => actions.navigate(`executive/${t.id}`)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
       {register.length === 0 ? (
         <Empty>No activities in the master register yet — add scopes, milestones or activities to populate the dashboard.</Empty>
-      ) : tab === 'overview' ? (
-        <Overview onList={setList} calItems={cal.items} onOpenCal={setSel} />
       ) : tab === 'health' ? (
         <Health onList={setList} />
       ) : tab === 'milestones' ? (
@@ -190,7 +172,7 @@ export const ExecutiveDashboard: React.FC = () => {
       ) : tab === 'team' ? (
         <Team onList={setList} />
       ) : (
-        <ForecastPanel items={cal.items} onOpen={setSel} />
+        <Overview onList={setList} calItems={cal.items} onOpenCal={setSel} />
       )}
 
       {list && <ActivityListModal spec={list} onClose={() => setList(null)} />}

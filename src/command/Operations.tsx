@@ -360,7 +360,7 @@ const ProcurementEditor: React.FC<{ item: ProcurementItem; onClose: () => void; 
 export function manpowerEvents(items: ManpowerPlan[]) {
   return items
     .filter((m) => !m.archived && isValidIso(m.start))
-    .map((m) => ({ id: `MP:${m.id}`, title: `Manpower: ${m.trade}${m.headcount ? ` (${m.headcount})` : ''}`, start: m.start, end: m.end || m.start, status: 'Planned', route: 'construction/manpower' }));
+    .map((m) => ({ id: `MP:${m.id}`, title: `Manpower: ${m.trade}${m.headcount ? ` (${m.headcount})` : ''}`, start: m.start, end: m.end || m.start, status: 'Planned', route: 'calendar/manpower' }));
 }
 
 export const Manpower: React.FC = () => {

@@ -16,6 +16,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Circle, ExternalLink, Pencil, Send, CalendarPlus, ShieldCheck } from 'lucide-react';
+import { EpisodeRecordsBar } from './EpisodeManager.tsx';
 import { useCommand } from './context.tsx';
 import { Banner, Empty, Field, Modal } from './ui.tsx';
 import { useStore } from '../firebase/useStore.ts';
@@ -129,7 +130,10 @@ export const ProductionAlignmentAdmin: React.FC<{ tab?: string; param?: string }
   return (
     <>
       {tab === 'episodes' ? (
-        <EpisodeList p={live.data} onEdit={manage} />
+        <>
+          <EpisodeRecordsBar />
+          <EpisodeList p={live.data} onEdit={manage} />
+        </>
       ) : tab === 'history' ? (
         <HistoryLog p={live.data} />
       ) : (

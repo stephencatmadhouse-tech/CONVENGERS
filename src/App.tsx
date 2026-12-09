@@ -1153,10 +1153,10 @@ export default function App() {
       const [prefix, id] = targetKey.split('|');
       if (prefix === 'sc') {
         const sc = dataRef.current.scopes.find((x) => x.id === id);
-        navigate(`construction/${sc ? sc.floor.toLowerCase() : 'gf'}`);
-      } else if (prefix === 'c') navigate(`construction/${(id || 'gf').toLowerCase()}`);
-      else if (prefix === 'p') navigate('construction/pours');
-      else if (prefix === 'e') navigate('production/calendar');
+        navigate(`overview/deck/${sc ? sc.floor.toLowerCase() : 'gf'}`);
+      } else if (prefix === 'c') navigate(`overview/deck/${(id || 'gf').toLowerCase()}`);
+      else if (prefix === 'p') navigate('overview/deck/pours');
+      else if (prefix === 'e') navigate('overview/deck/production');
       else navigate('overview/slide');
     },
     [navigate]
@@ -1504,6 +1504,12 @@ export default function App() {
       saveReport,
       setReportPublishing,
       reviseReport,
+      addEpisode: handleAddEpisode,
+      updateEpisode: handleUpdateEpisode,
+      deleteEpisode: handleDeleteEpisode,
+      addCharacter: handleAddCharacter,
+      updateCharacter: handleUpdateCharacter,
+      deleteCharacter: handleDeleteCharacter,
       deleteReport,
       captureSnapshot,
       freezeBaseline,
@@ -1669,7 +1675,7 @@ export default function App() {
   const renderDeck = () => (
     <main className="stage" id="stage">
       {DECK.map((d) => (
-        <div id={d.id} key={d.id}>
+        <div id={d.id} key={d.id} data-slide={d.key}>
           {slides[d.key]()}
         </div>
       ))}

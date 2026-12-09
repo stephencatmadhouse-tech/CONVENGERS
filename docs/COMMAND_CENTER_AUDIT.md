@@ -310,7 +310,7 @@ Visual only — no data, calculations, schedules or modules changed.
 |---|---|
 | Open the website | Everyone (no sign-in) sees the **Executive & Client Reporting Portal** — published, approved content only |
 | Header | Small **Internal Login** link (upper-right; in the top bar on phones) |
-| After login | Internal roles go to their dashboard: Admin / Project Manager → Command Center · Site Engineer → Construction · Production Coordinator → Production · Team member → Master Tracker. External roles stay on the portal |
+| After login | Internal roles go to their dashboard: Admin / Project Manager → Dashboard · Site Engineer → Project Calendar · Production Coordinator → Production & Content Calendar · Team member → Master Tracker. External roles stay on the portal |
 | Internal URL without access | Guests are returned to the portal with the login dialog; external accounts are returned to the portal |
 | Sign out | Returns to the public portal |
 
@@ -337,3 +337,39 @@ Without the secret the workflow does not deploy and shows a warning explaining t
 ## 12. Budget & Expenses module removed
 
 The Budget & Expenses section, its `budget` / `expenses` stores, backup entries and Firestore rules were removed at the owner's request. No records are deleted by this change; any entries saved earlier remain in this browser's local storage (`convengers_cs_budget`, `convengers_cs_expenses`) and, if they ever reached Firestore, in those collections, which the app and server rules no longer read or write.
+
+## 13. Navigation cleanup (December 2026)
+
+The sidebar had 27 sections and 55 tabs, with the same calendar, episode list, alignment view and 60-day forecast reachable from several places. Duplicates were merged; **no records were changed or deleted**, every feature of a removed section or tab lives on in the section that replaced it, and **old links and bookmarks still work** — they open the new location and the address bar shows the new address (`src/domain/routes.ts`, unit-tested).
+
+Sidebar now (21 sections in 7 groups):
+
+| Group | Sections |
+|---|---|
+| Overview | **Dashboard** (Command Center · Executive overview · Project health · Milestone analysis · Team / contractor performance), Notifications |
+| Construction | Master Project Tracker (Activity register · Milestone monitoring), Gantt & Timeline, Project Calendar (Agenda · Month · Week · Day · Manpower & deliveries), Daily Construction Report, Procurement & Materials |
+| Production | Production & Content Calendar, Production Alignment (Dashboard · Episodes · Revision History), Educational Content |
+| Monitoring | Performance & Forecast (Project performance · Forecast & outlook), Issues & Accountability |
+| Reports & Documents | Weekly & Monthly Reports, Narrative Reports, Document Repository, Project Records Archive, Project Presentation |
+| Client Experience | Client Portal Management, 3D Construction Journey (+ Client Portal Preview) |
+| System Administration | Roles & Permissions, Data & Settings (Data & settings · Database synchronization) (+ User Management, Audit Logs) |
+
+What moved where:
+
+| Before | Now | Notes |
+|---|---|---|
+| Executive Dashboard (`#/executive/…`) | Dashboard tabs (`#/command/executive`, `…/health`, `…/milestones`, `…/team`) | KPI cards and all four views kept. Its 60-Day Forecast tab was the same list as Project Calendar › Agenda (`#/executive/forecast` → `#/calendar/agenda`). |
+| Construction Management › Construction calendar | Project Calendar | The calendar gained what only the construction calendar had: a **Manpower** event type, **workstream** and **status** filters and holiday markers (🎌). |
+| Construction Management › Manpower & deliveries | Project Calendar › Manpower & deliveries | Same screen. |
+| Construction Management › Ground / Second / Third floor, Concrete pours; Tracker › Upcoming activities board; Gantt › Master timeline slide; Production Monitoring › Production calendar slide | Project Presentation › Full presentation deck | Old addresses open the deck scrolled to that slide (`#/overview/deck/gf` …). The slides are unchanged and still editable there. |
+| Production Monitoring › Production calendar (slide with **+ Add episode** and **Manage characters**) | Production Alignment › Episodes | New **episode records bar**: *New episode* (Administrator), *Edit episode record…* (Project Manager) with delete (Administrator, confirmed), and *Manage characters* (add / rename: Project Manager; remove: Administrator). The same app handlers and server rules as before. |
+| Production Monitoring › Episodes table | Production Alignment › Episodes | |
+| Production Monitoring › Schedule alignment; Schedule Monitoring › Production & Construction Alignment | Production Alignment › Dashboard | Both showed the same alignment component. |
+| Schedule Monitoring › Forecast & Outlook | Performance & Forecast › Forecast & outlook | |
+| Milestone Monitoring | Master Project Tracker › Milestone monitoring | |
+| Database Synchronization | Data & Settings › Database synchronization | |
+| Educational Content › Content Calendar (an embedded copy of the production calendar) | Educational Content › Shoot Timeline | Keeps the episode timeline, upcoming shoots and construction-dependent shoots; links to the one Production & Content Calendar (which filters by episode, character, actor and director). |
+
+Permissions are unchanged: a tab can require its own permission (`module` on the tab in `Shell.tsx`), so the executive views still need `executive`, the manpower tab `construction`, milestone monitoring `milestones`, the forecast `schedule` and synchronization `sync` — exactly the roles that could open those sections before. Landing pages: Construction Manager, Quality and Site Engineer → Project Calendar; Production Coordinator → Production & Content Calendar.
+
+Removed code: `DelayDashboard.tsx` (not imported anywhere) and `Schedule.tsx` (the construction calendar and alignment view, replaced as above).

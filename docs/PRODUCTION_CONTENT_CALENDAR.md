@@ -5,7 +5,7 @@
 This calendar replaces the earlier Production Calendar. It is **for production planning, not construction monitoring.** Directors, the production team, actors and actresses use it to anticipate shoots months ahead, confirm availability and coordinate.
 
 * **Client portal → Production & Content Calendar.** Signed-in stakeholders, owners, executives and talent see the full calendar. The public sees published events only, with no people.
-* **Internal app → Client Experience → Production & Content Calendar**, with five tabs:
+* **Internal app → Production → Production & Content Calendar**, with five tabs:
   * **Calendar**: the same view, on live data, with actions;
   * **Manage Events**: create, edit and publish events;
   * **Talent & Availability**: consolidated availability, conflicts, actor accounts, reminders;

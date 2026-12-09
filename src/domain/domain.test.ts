@@ -317,11 +317,11 @@ const mkUser = (role: any, id = 'u1') => ({ id, name: 'U', email: 'u@example.com
 test('roles: internal users land on their dashboard and see only their modules', () => {
   assert.equal(landingModule('admin'), 'command');
   assert.equal(landingModule('manager'), 'command');
-  assert.equal(landingModule('engineer'), 'construction');
-  assert.equal(landingModule('production'), 'production');
+  assert.equal(landingModule('engineer'), 'calendar');
+  assert.equal(landingModule('production'), 'prodcal');
   assert.equal(landingModule('staff'), 'tracker');
   assert.ok(canOpenModule('admin', 'publishing') && canOpenModule('manager', 'publishing'));
-  assert.ok(!canOpenModule('engineer', 'production') && canOpenModule('engineer', 'procurement'));
+  assert.ok(!canOpenModule('engineer', 'publishing') && canOpenModule('engineer', 'procurement'));
   for (const r of ['admin', 'manager', 'engineer', 'production', 'staff', 'viewer'] as const) assert.ok(!canOpenModule(r, 'finance'), 'Budget & Expenses removed');
   assert.ok(!canOpenModule('production', 'construction') && canOpenModule('production', 'calendar'));
   assert.ok(!canOpenModule('staff', 'publishing'));
@@ -495,7 +495,7 @@ test('client snapshot: categories, activities and journey stay client-safe and u
 
 test('roles 2.0: Project Director manages, Construction Manager and Quality edit operations', () => {
   assert.equal(landingModule('director'), 'command');
-  assert.equal(landingModule('construction_manager'), 'construction');
+  assert.equal(landingModule('construction_manager'), 'calendar');
   assert.ok(canOpenModule('director', 'publishing') && canOpenModule('director', 'journey'));
   assert.ok(canOpenModule('construction_manager', 'schedule') && !canOpenModule('construction_manager', 'publishing'));
   assert.ok(canOpenModule('quality', 'issues') && !canOpenModule('quality', 'journey'));
@@ -623,4 +623,66 @@ test('monthly report: completed episodes, episodes rescheduled out of the month,
   assert.equal(wk('2026-11-16').summary, 'Week 3 summary.');
   assert.equal(wk('2026-11-23').status, 'for review · WAR-2026-11-23', 'most advanced status first');
   assert.equal(wk('2026-11-30').status, 'not generated');
+});
+
+// ---------------- Navigation cleanup: merged sections keep their old addresses ----------------
+import { resolveRoute } from './routes.ts';
+
+const NAV = ['command', 'notifications', 'tracker', 'timeline', 'calendar', 'site', 'procurement', 'prodcal', 'palign', 'edu', 'analytics', 'issues', 'reports', 'narrative', 'documents', 'archive', 'overview', 'publishing', 'journey', 'roles', 'settings'];
+
+test('old addresses of merged sections open the section that now holds the feature', () => {
+  const r = (h: string) => resolveRoute(h, NAV);
+  assert.deepEqual(r('#/executive'), { section: 'command', tab: 'executive', param: undefined });
+  assert.deepEqual(r('#/executive/health'), { section: 'command', tab: 'health', param: undefined });
+  assert.deepEqual(r('#/executive/forecast'), { section: 'calendar', tab: 'agenda', param: undefined });
+  assert.deepEqual(r('#/construction'), { section: 'calendar', tab: 'month', param: undefined });
+  assert.deepEqual(r('#/construction/manpower'), { section: 'calendar', tab: 'manpower', param: undefined });
+  assert.deepEqual(r('#/construction/gf'), { section: 'overview', tab: 'deck', param: 'gf' });
+  assert.deepEqual(r('#/construction/pours'), { section: 'overview', tab: 'deck', param: 'pours' });
+  assert.deepEqual(r('#/tracker/board'), { section: 'overview', tab: 'deck', param: 'upcoming' });
+  assert.deepEqual(r('#/timeline/master'), { section: 'overview', tab: 'deck', param: 'master' });
+  assert.deepEqual(r('#/production'), { section: 'prodcal', tab: 'calendar', param: undefined });
+  assert.deepEqual(r('#/production/calendar'), { section: 'overview', tab: 'deck', param: 'production' });
+  assert.deepEqual(r('#/production/episodes'), { section: 'palign', tab: 'episodes', param: undefined });
+  assert.deepEqual(r('#/production/alignment'), { section: 'palign', tab: 'dashboard', param: undefined });
+  assert.deepEqual(r('#/milestones'), { section: 'tracker', tab: 'milestones', param: undefined });
+  assert.deepEqual(r('#/schedule/forecast'), { section: 'analytics', tab: 'forecast', param: undefined });
+  assert.deepEqual(r('#/schedule/alignment'), { section: 'palign', tab: 'dashboard', param: undefined });
+  assert.deepEqual(r('#/analytics/forecast'), { section: 'analytics', tab: 'forecast', param: undefined });
+  assert.deepEqual(r('#/sync'), { section: 'settings', tab: 'sync', param: undefined });
+  // Current addresses are unchanged, parameters kept
+  assert.deepEqual(r('#/tracker/register/status=Ongoing'), { section: 'tracker', tab: 'register', param: 'status=Ongoing' });
+  assert.deepEqual(r('#/calendar/day/2026-11-30'), { section: 'calendar', tab: 'day', param: '2026-11-30' });
+  assert.deepEqual(r('#/narrative/archive/NR-1'), { section: 'narrative', tab: 'archive', param: 'NR-1' });
+  // Unknown → Dashboard
+  assert.deepEqual(r('#/finance/x'), { section: 'command' });
+  assert.deepEqual(r(''), { section: 'command' });
+});
+
+test('every redirect target and the landing page of each role is a current section', () => {
+  for (const h of ['executive', 'construction', 'production', 'milestones', 'schedule', 'sync', 'construction/3f', 'executive/team']) assert.ok(NAV.includes(resolveRoute(h, NAV).section), h);
+  for (const role of ['admin', 'director', 'manager', 'construction_manager', 'engineer', 'quality', 'production', 'staff', 'viewer'] as const) {
+    const home = landingModule(role);
+    assert.ok(NAV.includes(home), `${role} lands on ${home}`);
+    assert.ok(canOpenModule(role, home), `${role} can open ${home}`);
+  }
+});
+
+test('the project calendar carries manpower plans and the workstream/status of tracker activities', () => {
+  const reg = buildRegister(input, TODAY);
+  const items = buildCalendar({
+    register: reg,
+    manpower: [
+      { id: 'm1', trade: 'Masons', team: 'Crew A', headcount: 6, start: '2026-06-03', end: '2026-06-10', createdAt: '', createdBy: '', updatedAt: '' } as any,
+      { id: 'm2', trade: 'Old', start: '2026-06-03', end: '2026-06-04', archived: true, createdAt: '', createdBy: '', updatedAt: '' } as any,
+    ],
+    today: '2026-06-05',
+  });
+  const mp = items.filter((i) => i.type === 'Manpower');
+  assert.equal(mp.length, 1, 'archived plans are left out');
+  assert.equal(mp[0].title, 'Manpower: Masons (6)');
+  assert.equal(mp[0].route, 'calendar/manpower');
+  assert.match(mp[0].sub, /Crew A/);
+  const act = items.find((i) => i.activityId && i.type !== 'Manpower');
+  assert.ok(act?.workstream && act.status, 'register items carry workstream and status for the filters');
 });

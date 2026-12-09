@@ -67,6 +67,11 @@ export function isAdminRole(role: UserRole): boolean {
 // records, unpublished content) is additionally protected
 // server-side by firestore.rules.
 
+// Most entries are sidebar sections. A few are permissions for tabs inside a
+// section (see `module` on the tabs in Shell.tsx): 'executive' (executive
+// Dashboard tabs), 'construction' (Calendar › Manpower & deliveries),
+// 'milestones' (Tracker › Milestone monitoring), 'schedule' (Performance ›
+// Forecast & outlook) and 'sync' (Settings › Database synchronization).
 const ALL_MODULES = [
   'site',
   'schedule',
@@ -79,7 +84,6 @@ const ALL_MODULES = [
   'calendar',
   'tracker',
   'construction',
-  'production',
   'timeline',
   'milestones',
   'procurement',
@@ -108,7 +112,7 @@ const MODULES_BY_ROLE: Partial<Record<UserRole, string[]>> = {
   // Site Engineer — construction-related modules
   engineer: ['command', 'notifications', 'calendar', 'tracker', 'site', 'construction', 'timeline', 'milestones', 'procurement', 'schedule', 'issues', 'reports', 'narrative', 'prodcal', 'palign', 'edu', 'documents', 'overview', 'settings', 'roles', 'sync'],
   // Production Coordinator — production and integrated scheduling modules
-  production: ['command', 'notifications', 'calendar', 'tracker', 'site', 'production', 'timeline', 'milestones', 'schedule', 'issues', 'reports', 'narrative', 'prodcal', 'palign', 'edu', 'documents', 'overview', 'settings', 'roles', 'sync'],
+  production: ['command', 'notifications', 'calendar', 'tracker', 'site', 'timeline', 'milestones', 'schedule', 'issues', 'reports', 'narrative', 'prodcal', 'palign', 'edu', 'documents', 'overview', 'settings', 'roles', 'sync'],
   // Authorized team members — their assigned records and supporting modules
   staff: ['command', 'notifications', 'calendar', 'tracker', 'site', 'issues', 'reports', 'narrative', 'prodcal', 'palign', 'edu', 'documents', 'overview', 'settings', 'roles', 'sync'],
   // Internal read-only viewer — everything except publishing
@@ -119,10 +123,10 @@ const LANDING_BY_ROLE: Partial<Record<UserRole, string>> = {
   admin: 'command',
   director: 'command',
   manager: 'command',
-  construction_manager: 'construction',
-  quality: 'construction',
-  engineer: 'construction',
-  production: 'production',
+  construction_manager: 'calendar',
+  quality: 'calendar',
+  engineer: 'calendar',
+  production: 'prodcal',
   staff: 'tracker',
   viewer: 'command',
 };

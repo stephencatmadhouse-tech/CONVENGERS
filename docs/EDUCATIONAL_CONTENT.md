@@ -6,12 +6,12 @@
 * **who** is involved;
 * **why** it is time-sensitive.
 
-* **Internal app:** *Construction Operations → Educational Content*, with six tabs:
+* **Internal app:** *Production → Educational Content*, with six tabs:
   * Episode Overview;
   * Episode Management;
   * Time-Sensitive Episodes;
   * Production Readiness;
-  * Content Calendar;
+  * Shoot Timeline (timeline, upcoming and construction-dependent shoots; episode events themselves are kept in the Production & Content Calendar);
   * Pending Topics & Clarifications.
 * **Client portal:** *Educational Content*, read only, for everyone on the client portal, signed in or not.
 

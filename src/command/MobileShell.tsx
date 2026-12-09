@@ -24,12 +24,12 @@ import {
 } from 'lucide-react';
 import '../portal/mobile.css';
 import { useCommand } from './context.tsx';
-import { SECTIONS, NAV_GROUPS, renderSectionBody, resolveSection, type SlideKey } from './Shell.tsx';
+import { SECTIONS, NAV_GROUPS, renderSectionBody, resolveSection, canOpenSection, type SlideKey } from './Shell.tsx';
 import { ProductionPortalSync } from './ProductionAlignmentAdmin.tsx';
 import { SYNC_LABEL } from './ui.tsx';
 import { NotificationBell } from './Notifications.tsx';
 import { CommandCenter, useManagementActions } from './CommandCenter.tsx';
-import { canOpenModule, ROLE_LABEL } from '../auth/roles.ts';
+import { canOpenModule, landingModule, ROLE_LABEL } from '../auth/roles.ts';
 import { authService } from '../firebase/authService.ts';
 import { LOGO_SVG } from '../constants/assets.ts';
 import { Sheet, InstallRow } from '../portal/MobilePortal.tsx';
@@ -68,7 +68,7 @@ function useStackedTables(ref: React.RefObject<HTMLElement | null>) {
 
 export const MobileShell: React.FC<{ renderSlide: (k: SlideKey) => React.ReactNode; renderDeck: () => React.ReactNode }> = ({ renderSlide, renderDeck }) => {
   const { route, actions, user, dataSync, isAdmin } = useCommand();
-  const { section, tab } = resolveSection(route);
+  const { section, tab, tabs: secTabs } = resolveSection(route, user.role);
   const [more, setMore] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const install = useInstallState();
@@ -79,8 +79,20 @@ export const MobileShell: React.FC<{ renderSlide: (k: SlideKey) => React.ReactNo
     setMore(false);
   }, [route.section, route.tab]);
 
-  const allowed = SECTIONS.filter((s) => canOpenModule(user.role, s.id));
+  const allowed = SECTIONS.filter((s) => canOpenSection(user.role, s));
   const tabs = TABS.filter((t) => canOpenModule(user.role, t.id));
+  // Same address handling as the desktop shell: modules outside the role go to its landing page
+  const sectionOk = allowed.some((s) => s.id === section.id);
+  useEffect(() => {
+    if (!sectionOk) {
+      window.location.replace(`#/${landingModule(user.role)}`);
+      return;
+    }
+    // Moved or merged module in the address (e.g. an old bookmark) → show its real address
+    const raw = window.location.hash.replace(/^#\/?/, '');
+    const canonical = [route.section, route.tab, route.param].filter(Boolean).join('/');
+    if (raw && raw.split('/')[0] !== 'portal' && raw !== canonical) window.location.replace(`#/${canonical}`);
+  }, [sectionOk, user.role, route]);
   const active = tabs.some((t) => t.id === section.id) ? section.id : 'more';
 
   return (
@@ -115,13 +127,13 @@ export const MobileShell: React.FC<{ renderSlide: (k: SlideKey) => React.ReactNo
 
       <ProductionPortalSync />
       <main className="mb-main" ref={mainRef}>
-        {section.id === 'command' ? (
+        {section.id === 'command' && (!tab || tab.id === 'overview') ? (
           <CommandCenter />
         ) : (
           <>
-            {section.tabs && section.tabs.length > 1 && (
+            {secTabs && secTabs.length > 1 && (
               <div className="mb-chips" role="tablist">
-                {section.tabs.map((t) => (
+                {secTabs.map((t) => (
                   <button key={t.id} type="button" role="tab" aria-selected={t.id === tab?.id} className={t.id === tab?.id ? 'on' : ''} onClick={() => actions.navigate(`${section.id}/${t.id}`)}>
                     {t.label}
                   </button>

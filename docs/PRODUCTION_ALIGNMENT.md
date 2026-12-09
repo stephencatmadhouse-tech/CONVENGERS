@@ -3,7 +3,7 @@
 **CONVENGERS PRODUCTION ALIGNMENT** links construction milestones, the educational episodes that document them, and the production schedule.
 
 * **Stakeholders** open it in the client portal under **Production Alignment**. They must be signed in; see "Who sees it" below.
-* **The team** manages it in the internal app under **Construction Operations → Production Alignment**, with three tabs: Dashboard, Episodes and Revision History.
+* **The team** manages it in the internal app under **Production → Production Alignment**, with three tabs: Dashboard, Episodes and Revision History. The Episodes tab also holds the episode records bar: New episode (Administrator), Edit episode record (Project Manager; delete: Administrator) and Manage characters.
 
 ## Where the data comes from (no duplicate records)
 

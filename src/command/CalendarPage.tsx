@@ -15,7 +15,8 @@ import { useCommand } from './context.tsx';
 import { Card, Empty, Banner, Modal, Field, ConfirmDialog } from './ui.tsx';
 import { ChartBox } from './charts.tsx';
 import { useStore } from '../firebase/useStore.ts';
-import { procurementStore, eventStore } from '../firebase/opsStores.ts';
+import { procurementStore, eventStore, manpowerStore } from '../firebase/opsStores.ts';
+import { PHILIPPINE_HOLIDAYS_SET } from '../utils/calculations.ts';
 import { newId } from '../firebase/collectionStore.ts';
 import { CAL_TYPES, CAL_COLOR, CalItem, CalType, buildCalendar, buildForecast, inRange, weekLabel } from '../domain/calendarEvents.ts';
 import { addDays, diffDays, fmtDate, fmtRange, fmtTime, isValidIso, monthLabel, monthRange, weekRange } from '../domain/dates.ts';
@@ -30,9 +31,10 @@ const EVENT_TYPES: CalendarEventType[] = ['Inspection', 'Site visit', 'Delivery'
 export function useCalendarItems(): { items: CalItem[]; manual: CalendarEvent[]; manualShared: boolean } {
   const { register, today } = useCommand();
   const proc = useStore(procurementStore);
+  const mp = useStore(manpowerStore);
   const ev = useStore(eventStore);
   const reports = useNarrativeCalendar();
-  const items = useMemo(() => buildCalendar({ register, procurement: proc.items, manual: ev.items, reports, notices: [workStoppageNotice()], today }), [register, proc.items, ev.items, reports, today]);
+  const items = useMemo(() => buildCalendar({ register, procurement: proc.items, manpower: mp.items, manual: ev.items, reports, notices: [workStoppageNotice()], today }), [register, proc.items, mp.items, ev.items, reports, today]);
   return { items, manual: ev.items, manualShared: ev.shared };
 }
 
@@ -381,7 +383,15 @@ export const CalendarPage: React.FC<{ view?: string; param?: string }> = ({ view
   const [sel, setSel] = useState<CalItem | null>(null);
   const [editing, setEditing] = useState<{ ev?: CalendarEvent; date: string } | null>(null);
 
-  const shown = useMemo(() => items.filter((i) => !off[i.type]), [items, off]);
+  const [workstream, setWorkstream] = useState('');
+  const [statusF, setStatusF] = useState('');
+  const workstreams = useMemo(() => Array.from(new Set(items.map((i) => i.workstream).filter((w): w is string => !!w))).sort(), [items]);
+  const statuses = useMemo(() => Array.from(new Set(items.map((i) => i.status).filter((w): w is string => !!w))).sort(), [items]);
+  // Workstream and status filters apply to register activities; other entries (deliveries, manpower, events) have neither and are hidden while a filter is set
+  const shown = useMemo(
+    () => items.filter((i) => !off[i.type] && (!workstream || i.workstream === workstream) && (!statusF || i.status === statusF)),
+    [items, off, workstream, statusF]
+  );
   const go = (date: string, vw: View = view) => actions.navigate(`calendar/${vw}/${date}`);
 
   const step = (dir: 1 | -1) => {
@@ -443,6 +453,29 @@ export const CalendarPage: React.FC<{ view?: string; param?: string }> = ({ view
         ))}
       </div>
 
+      <div className="cv-row" style={{ gap: 6 }}>
+        <select className="cv-select" value={workstream} onChange={(e) => setWorkstream(e.target.value)} aria-label="Workstream filter">
+          <option value="">All workstreams</option>
+          {workstreams.map((w) => (
+            <option key={w}>{w}</option>
+          ))}
+        </select>
+        <select className="cv-select" value={statusF} onChange={(e) => setStatusF(e.target.value)} aria-label="Status filter">
+          <option value="">All statuses</option>
+          {statuses.map((w) => (
+            <option key={w}>{w}</option>
+          ))}
+        </select>
+        {(workstream || statusF) && (
+          <span className="cv-dim" style={{ fontSize: 12 }}>
+            Showing tracker activities only ·{' '}
+            <button type="button" className="cv-linkbtn" onClick={() => (setWorkstream(''), setStatusF(''))}>
+              clear filters
+            </button>
+          </span>
+        )}
+      </div>
+
       {!manualShared && manual.some((m) => m.localOnly) && (
         <Banner kind="warn">Some calendar entries are saved in this browser only until the updated Firestore rules (events) are deployed.</Banner>
       )}
@@ -500,8 +533,14 @@ const MonthView: React.FC<{ items: CalItem[]; anchor: string; onOpen: (i: CalIte
         const outside = d < m.start || d > m.end;
         return (
           <div key={d} className={`ex-cal-c ${outside ? 'out' : ''} ${d === today ? 'today' : ''}`} role="gridcell">
-            <button type="button" className="ex-cal-n" onClick={() => onDay(d)} aria-label={`Open ${fmtDate(d)}`}>
+            <button type="button" className="ex-cal-n" onClick={() => onDay(d)} aria-label={`Open ${fmtDate(d)}${PHILIPPINE_HOLIDAYS_SET.has(d) ? ' (holiday)' : ''}`}>
               {Number(d.slice(8))}
+              {PHILIPPINE_HOLIDAYS_SET.has(d) && (
+                <span title="Philippine holiday" aria-hidden>
+                  {' '}
+                  🎌
+                </span>
+              )}
             </button>
             {list.slice(0, 3).map((i) => (
               <button

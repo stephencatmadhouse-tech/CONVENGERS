@@ -17,8 +17,8 @@ import { plural } from '../utils/plural.ts';
 import { fmtDate } from '../domain/dates.ts';
 import { useCommand } from './context.tsx';
 import { Banner, Card, ConfirmDialog, Field, SyncChip, SYNC_LABEL } from './ui.tsx';
-import { INTERNAL_ROLES, EXTERNAL_ROLES, ROLE_LABEL, allowedModules, landingModule, isManagerRole, canEditOperations } from '../auth/roles.ts';
-import { SECTIONS } from './Shell.tsx';
+import { INTERNAL_ROLES, EXTERNAL_ROLES, ROLE_LABEL, landingModule, isManagerRole, canEditOperations } from '../auth/roles.ts';
+import { SECTIONS, canOpenSection, tabsFor } from './Shell.tsx';
 import { useStore } from '../firebase/useStore.ts';
 import {
   procurementStore,
@@ -136,9 +136,12 @@ export const RolesPermissions: React.FC = () => {
                   </td>
                   <td>{SECTIONS.find((s) => s.id === landingModule(r))?.label}</td>
                   <td style={{ fontSize: 12.5 }}>
-                    {allowedModules(r)
-                      .map((m) => SECTIONS.find((s) => s.id === m)?.label)
-                      .filter(Boolean)
+                    {SECTIONS.filter((s) => canOpenSection(r, s))
+                      .map((s) => {
+                        const all = s.tabs?.length || 0;
+                        const some = tabsFor(r, s)?.length || 0;
+                        return some < all ? `${s.label} (${tabsFor(r, s)!.map((t) => t.label).join(', ')})` : s.label;
+                      })
                       .join(' · ')}
                   </td>
                 </tr>

@@ -15,6 +15,7 @@ import {
   ProgressSnapshot,
   User,
   Activity,
+  Episode,
 } from '../types/index.ts';
 import { RegisterActivity } from '../domain/register.ts';
 import { ProjectMetrics } from '../domain/metrics.ts';
@@ -55,6 +56,12 @@ export interface CommandActions {
   saveReport: (r: ProjectReport) => Promise<void>;
   setReportPublishing: (id: string, to: 'published' | 'archived') => Promise<void>;
   reviseReport: (id: string, reason: string) => Promise<void>;
+  addEpisode: (ep: Omit<Episode, 'id'>) => Promise<void>;
+  updateEpisode: (id: string, updates: Partial<Episode>) => Promise<void>;
+  deleteEpisode: (id: string) => Promise<void>;
+  addCharacter: (name: string) => Promise<void>;
+  updateCharacter: (id: string, name: string) => Promise<void>;
+  deleteCharacter: (id: string) => Promise<void>;
   deleteReport: (id: string) => Promise<void>;
   captureSnapshot: (manual?: boolean) => Promise<void>;
   freezeBaseline: () => Promise<void>;

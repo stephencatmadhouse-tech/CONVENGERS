@@ -36,13 +36,13 @@ Phone / browser ──(Firebase sign-in token)──► /api/drive/*  (this app'
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | only outside Google Cloud | A Firebase Admin key, used by the server to verify sign-ins and write file records. Not needed on Cloud Run / AI Studio, which use the default service account. |
 | `DRIVE_MAX_UPLOAD_MB` | no | Server upload limit (default 20) |
 
-   **Can't set server secrets?** On hosts where you cannot set server secrets (e.g. an AI Studio Starter project), the System Administrator can use **Database Synchronization → Google Drive storage → Connect Google Drive** instead:
+   **Can't set server secrets?** On hosts where you cannot set server secrets (e.g. an AI Studio Starter project), the System Administrator can use **Data & Settings → Database synchronization → Google Drive storage → Connect Google Drive** instead:
    * Paste the Client ID, Client secret, refresh token and the folder ID or link.
    * The server tests them with Google first, then stores them in Firestore `driveSecrets/oauth`.
    * The security rules block every browser from that collection, and the values are never returned.
    * Server environment variables, when present, take precedence.
 4. **Deploy `firestore.rules`.** The new collections are `driveFiles`, `driveConfig` and `dailyReports`. The GitHub Action deploys them, or you can paste the rules into the Firebase console.
-5. **Check the connection.** Open **Database Synchronization → Google Drive storage → Test Connection**. It should say *Connected · root folder "…"*.
+5. **Check the connection.** Open **Data & Settings → Database synchronization → Google Drive storage → Test Connection**. It should say *Connected · root folder "…"*.
 
 Hosting notes:
 * **Cloud Run / AI Studio:** `server.ts` serves `/api/drive/*`.
@@ -62,14 +62,14 @@ The server creates folders automatically. Their IDs are cached in `driveConfig/f
   06 - SUPPORTING DOCUMENTS/
 ```
 
-An administrator can rename the folders under **Database Synchronization → Google Drive storage → Folder names** (saved in `driveConfig/settings`). New uploads use the new names; existing files stay where they are.
+An administrator can rename the folders under **Data & Settings → Database synchronization → Google Drive storage → Folder names** (saved in `driveConfig/settings`). New uploads use the new names; existing files stay where they are.
 
 Uploads come from:
 
 | Module | What is uploaded | Folder |
 |---|---|---|
 | Daily Construction Report | report photos | 02 / Month / report reference |
-| Construction Management, Production Monitoring, Master Project Tracker | activity attachments (photos, documents) | 01 (photos) or 06 (documents) |
+| Master Project Tracker, Production Alignment | activity attachments (photos, documents) | 01 (photos) or 06 (documents) |
 | Progress Gallery (Client Portal Management) | portal photos | 01 |
 | 3D Construction Journey Management | stage illustrations | 06 / Construction Journey Illustrations |
 | Document Repository | documents | 06 |
