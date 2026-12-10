@@ -488,6 +488,18 @@ service cloud.firestore {
       allow write: if isManager() && id == 'schedule';
     }
 
+    // --- CAST SHOOT REMINDER EMAILS ---
+    // The log and last-run status are written only by the server (Admin SDK); managers can read them.
+    // The Gmail app password (mailSecrets) has no rule here: the catch-all denies every browser read and write.
+    match /castReminders/{id} {
+      allow read: if isManager();
+      allow write: if false;
+    }
+    match /mailStatus/{id} {
+      allow read: if isManager();
+      allow write: if false;
+    }
+
     // --- CLIENT EXPERIENCE CONFIGURATION: construction journey stages, project profile ---
     // Internal only. Clients see this information only through the published `portal` snapshot.
     match /clientConfig/{id} {

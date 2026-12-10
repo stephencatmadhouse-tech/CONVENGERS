@@ -21,6 +21,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import type { Collaborator, UserRole } from './src/types/index.ts';
 import { handleDriveRequest } from './server/drive/handler.ts';
 import { handleNarrativeRequest } from './server/narrative/handler.ts';
+import { handleMailRequest, startReminderScheduler } from './server/mail/handler.ts';
 import { driveEnv } from './server/drive/config.ts';
 import { verifyCaller } from './server/drive/admin.ts';
 
@@ -41,6 +42,12 @@ app.all('/api/drive/*', (req, res) => {
 app.all('/api/narrative/*', (req, res) => {
   void handleNarrativeRequest(req, res);
 });
+
+// Cast shoot reminder emails (Gmail app password stays on the server). See server/mail/.
+app.all('/api/mail/*', (req, res) => {
+  void handleMailRequest(req, res);
+});
+startReminderScheduler();
 
 // Any other /api path: this server has no other API (project data is in Firebase)
 app.all('/api/*', (_req, res) => {

@@ -60,6 +60,7 @@ import { DailyReports } from './DailyReport.tsx';
 import { NarrativeReports } from './Narrative.tsx';
 import { ProductionCalendarAdmin } from './ProductionCalendarAdmin.tsx';
 import { AlignmentView } from './ScheduleAlignment.tsx';
+import { CastReminders, CastReminderTick } from './CastReminders.tsx';
 import { ProductionAlignmentAdmin, ProductionPortalSync } from './ProductionAlignmentAdmin.tsx';
 import { EducationalContent } from './EducationalContent.tsx';
 
@@ -179,6 +180,7 @@ const RAW_SECTIONS: Section[] = [
       { id: 'dashboard', label: 'Dashboard' },
       { id: 'episodes', label: 'Episodes' },
       { id: 'shoots', label: 'Shoots vs construction' },
+      { id: 'reminders', label: 'Cast reminders' },
       { id: 'history', label: 'Revision History' },
     ],
   },
@@ -415,6 +417,7 @@ export function renderSectionBody(
         return <EducationalContent key={tab?.id} tab={tab?.id} param={route.param} />;
       case 'palign':
         if (tab?.id === 'shoots') return <AlignmentView />;
+        if (tab?.id === 'reminders') return <CastReminders />;
         return <ProductionAlignmentAdmin key={tab?.id} tab={tab?.id} param={route.param} />;
       case 'narrative':
         if (tab?.id === 'summary') return <SummaryReports />;
@@ -556,6 +559,7 @@ export const Shell: React.FC<{ renderSlide: (k: SlideKey) => React.ReactNode; re
         </div>
       </nav>
       <ProductionPortalSync />
+      <CastReminderTick />
       <main className="cv-main" id="cv-main">
         <SectionHeader num={section.num} title={section.title} sub={section.sub} onMenu={() => setNavOpen(true)} />
         {tabs && tabs.length > 1 && (

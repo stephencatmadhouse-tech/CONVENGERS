@@ -877,6 +877,31 @@ export function teamOverview(p: PortalProduction, days = 30): TeamOverview {
   };
 }
 
+/** Client announcement: the upcoming shoots (next `days` days) with the characters and actors involved. */
+export interface CastAnnouncement {
+  episode: PPEpisode;
+  start: string;
+  end: string;
+  /** Dates confirmed by the production team (else tentative / projected). */
+  confirmed: boolean;
+  daysLeft: number;
+  cast: { name: string; actor?: string }[];
+}
+export function castAnnouncements(p: PortalProduction, days = 60): CastAnnouncement[] {
+  const horizon = addDays(p.today, days);
+  return p.episodes
+    .filter((e) => e.status !== 'Completed' && e.shown && e.shown.end >= p.today && e.shown.start <= horizon)
+    .map((e) => ({
+      episode: e,
+      start: e.shown!.start,
+      end: e.shown!.end,
+      confirmed: e.shown!.kind === 'confirmed' || e.shown!.kind === 'actual',
+      daysLeft: Math.max(0, diffDays(p.today, e.shown!.start)),
+      cast: e.cast.map((c) => ({ name: c.name, ...(c.actor ? { actor: c.actor } : {}) })),
+    }))
+    .sort((a, b) => a.start.localeCompare(b.start) || a.episode.number - b.episode.number);
+}
+
 /** Days with no construction-dependent filming — for batching flexible episodes. */
 export function productionWindows(p: PortalProduction, days = 60, minLen = 2): { start: string; end: string; days: number; note?: string }[] {
   const busy = p.episodes.filter((e) => e.classification === 'time' && e.status !== 'Completed' && e.shown && e.shown.kind !== 'projected');

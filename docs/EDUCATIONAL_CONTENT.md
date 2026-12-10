@@ -13,7 +13,7 @@
   * Production Readiness;
   * Shoot Timeline (timeline, upcoming and construction-dependent shoots; episode events themselves are kept in the Production & Content Calendar);
   * Pending Topics & Clarifications.
-* **Client portal:** *Educational Content*, read only, for everyone on the client portal, signed in or not.
+* **Client portal:** *Production & Content → Educational episodes & learning library* (`#/portal/production/library`; the old `#/portal/edu` address still works), read only, for everyone on the client portal, signed in or not.
 
 ## Data: added to the existing records, nothing duplicated
 

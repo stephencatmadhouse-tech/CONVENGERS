@@ -328,7 +328,8 @@ const CastAccounts: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
       </div>
       <Banner kind="info">
         To let an actor or actress confirm their own availability: (1) an administrator gives their account the <b>Actor / Actress</b> role in User Management, and (2) enter the same sign-in email
-        here for their character. They then see their schedule in the client portal.
+        here for their character. They then see their schedule in the client portal. The same email receives the automatic shoot reminders (30, 14, 7 and 3 days before each
+        confirmed shoot — see Production Alignment → Cast reminders).
       </Banner>
       <div className="cc-tablewrap">
         <table className="cv-table cc-table">
@@ -336,7 +337,7 @@ const CastAccounts: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
             <tr>
               <th>Character</th>
               <th>Actor / actress</th>
-              <th>Sign-in email</th>
+              <th>Email (sign-in &amp; reminders)</th>
               {canEdit && <th />}
             </tr>
           </thead>

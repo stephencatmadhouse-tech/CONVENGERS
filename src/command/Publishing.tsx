@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useCommand } from './context.tsx';
 import { Publication, PublicationKind, PublishStatus } from '../types/index.ts';
 import { publicationStore, portalStore, clientConfigStore, narrativeStore } from '../firebase/opsStores.ts';
-import { hasDataTables, portalReportId } from '../domain/reportRecords.ts';
+import { hasDataTables, photosToWithdraw, portalReportId } from '../domain/reportRecords.ts';
 import { NARRATIVE_STATUS_LABEL } from '../domain/narrative.ts';
 import { useClientConfig } from '../firebase/useClientConfig.ts';
 import { setDrivePublication } from '../drive/driveClient.ts';
@@ -59,6 +59,7 @@ export const Publishing: React.FC<{ tab?: string }> = ({ tab = 'overview' }) => 
   const { user, actions } = useCommand();
   const pubs = useStore(publicationStore);
   const portal = useStore(portalStore);
+  const narr = useStore(narrativeStore);
   const [editing, setEditing] = useState<Publication | null>(null);
   const [confirm, setConfirm] = useState<{ p: Publication; to: PublishStatus } | null>(null);
 
@@ -79,7 +80,12 @@ export const Publishing: React.FC<{ tab?: string }> = ({ tab = 'overview' }) => 
       if (to === 'published') await portalStore.put(portalRecordFor(next, user.name));
       if (p.status === 'published' && to !== 'published') {
         await portalStore.remove(p.id);
-        if (driveId) await setDrivePublication(driveId, false, user.name).catch(() => undefined);
+        // kept public while another published item (a weekly report's gallery photos, another publication) still shows it
+        const still = photosToWithdraw(driveId ? [driveId] : [], {
+          publishedReports: narr.items.filter((x) => x.publishedAt),
+          publishedPhotoFileIds: pubs.items.filter((x) => x.id !== p.id && x.kind === 'photo' && x.status === 'published' && x.payload?.fileId).map((x) => String(x.payload.fileId)),
+        });
+        for (const id of still) await setDrivePublication(id, false, user.name).catch(() => undefined);
       }
       const res = await publicationStore.put(next);
       await firestoreData.logAudit(user, `PUBLICATION_${to.toUpperCase()}`, 'Publication', p.id, `${p.title}: ${p.status} → ${to}`);

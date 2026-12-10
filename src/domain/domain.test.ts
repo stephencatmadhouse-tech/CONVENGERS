@@ -695,7 +695,7 @@ test('the project calendar carries manpower plans and the workstream/status of t
 });
 
 // ---------------- One report system: weekly / monthly reports carry the data tables ----------------
-import { asProjectReport, hasDataTables, portalReportId, reportNarrativeOf, reviseReport, titleWithPeriod } from './reportRecords.ts';
+import { asProjectReport, galleryPhotosOf, hasDataTables, photosToWithdraw, portalReportId, reportNarrativeOf, reviseReport, titleWithPeriod } from './reportRecords.ts';
 
 const nr = (over: Record<string, unknown> = {}) =>
   ({
@@ -761,4 +761,15 @@ test('revising an approved report keeps the approved version and reopens a draft
   const again = reviseReport({ ...r, status: 'approved', data: { frozenAt: '2026-12-06' } }, 'PM', 'second', 'later');
   assert.equal(again.versions!.length, 2);
   assert.equal(again.versions![1].version, 2);
+});
+
+test('a weekly report publishes the photos it includes to the Progress Gallery; withdrawn only when nothing else shows them', () => {
+  const ph = (fileId: string, include = true) => ({ fileId, url: `/api/drive/file/${fileId}`, caption: `Slab ${fileId}`, date: '2026-11-18', activity: 'GF slab', source: 'DCR-1', include });
+  const w = nr({ type: 'weekly', periodStart: '2026-11-16', periodEnd: '2026-11-22', photos: [ph('a'), ph('b', false), ph('c')] });
+  assert.deepEqual(galleryPhotosOf(w).map((p) => p.fileId), ['a', 'c'], 'only included photos');
+  assert.equal(galleryPhotosOf(w)[0].caption, 'Slab a');
+  assert.ok(!('source' in galleryPhotosOf(w)[0]) && !('include' in galleryPhotosOf(w)[0]), 'internal fields not published');
+  assert.deepEqual(galleryPhotosOf(nr({ photos: [ph('a')] })), [], 'monthly reports publish no photos');
+  const other = nr({ type: 'weekly', photos: [ph('c')] });
+  assert.deepEqual(photosToWithdraw(['a', 'c', 'd', 'a'], { publishedReports: [other], publishedPhotoFileIds: ['d'] }), ['a']);
 });

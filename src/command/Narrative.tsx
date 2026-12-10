@@ -44,7 +44,7 @@ import { aiReword, buildReport, currentStamp, narrativeAiStatus, periodLabel, re
 import { summarizeDailyReports, type DailyReporter } from '../domain/dailyCompliance.ts';
 import { authService } from '../firebase/authService.ts';
 import { dailyReportStore } from '../firebase/opsStores.ts';
-import { driveFileUrl, driveObjectUrl, openDriveFile } from '../drive/driveClient.ts';
+import { driveFileUrl, driveObjectUrl, openDriveFile, setDrivePublication } from '../drive/driveClient.ts';
 import { SecureImg } from '../drive/SecureMedia.tsx';
 import { LOGO_SVG } from '../constants/assets.ts';
 import { buildDocx, imageForDocx, type DocxBlock } from '../utils/docx.ts';
@@ -52,9 +52,11 @@ import { plural } from '../utils/plural.ts';
 import { useReportContent, ReportDocument, LegacyReport } from './Reports.tsx';
 import { EarlierReports, ProgressHistory } from './Archive.tsx';
 import { reportToCsv, type ReportContent } from '../domain/reports.ts';
-import { asProjectReport, hasDataTables, portalReportId, reviseReport, titleWithPeriod } from '../domain/reportRecords.ts';
+import { asProjectReport, galleryPhotosOf, hasDataTables, photosToWithdraw, portalReportId, reviseReport, titleWithPeriod } from '../domain/reportRecords.ts';
 import { sanitizeReport } from '../domain/portal.ts';
-import { portalStore } from '../firebase/opsStores.ts';
+import { portalStore, publicationStore } from '../firebase/opsStores.ts';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase/config.ts';
 import { downloadFile } from './ui.tsx';
 
 const nowIso = () => new Date().toISOString();
@@ -305,6 +307,8 @@ const GeneratePanel: React.FC = () => {
 // =====================================================================
 const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
   const { user, canEdit, isManager, isAdmin, actions, reports } = useCommand();
+  const narAll = useStore(narrativeStore);
+  const pubAll = useStore(publicationStore, isManager);
   const store = useStore(narrativeStore);
   const { sources } = useNarrativeSources();
   const r = store.items.find((x) => x.id === id);
@@ -466,12 +470,44 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
     setBusy('');
   };
 
+  /** Photos still shown on the portal by other published reports or photo publications. */
+  const otherPublished = () => ({
+    publishedReports: narAll.items.filter((x) => x.id !== r.id && x.publishedAt),
+    publishedPhotoFileIds: pubAll.items.filter((p) => p.kind === 'photo' && p.status === 'published' && p.payload?.fileId).map((p) => String(p.payload.fileId)),
+  });
+  /** Photos of the copy now on the client portal (read from the database, not a cache). */
+  const portalCopyPhotoIds = async (): Promise<string[]> => {
+    const snap = await getDoc(doc(db, 'portal', portalReportId(r)));
+    const ph = snap.exists() ? (snap.data() as { content?: { photos?: { fileId: string }[] } }).content?.photos : undefined;
+    return (ph || []).map((p) => p.fileId);
+  };
+  /** Make Drive photos private again (failures are reported, never hidden). */
+  const withdrawPhotos = async (ids: string[]) => {
+    let failed = 0;
+    for (const id of photosToWithdraw(ids, otherPublished())) await setDrivePublication(id, false, user.name).catch(() => failed++);
+    return failed;
+  };
+
   const publish = async () => {
     setModal('');
     if (!frozen) return;
     setBusy('publish');
     try {
       const at = nowIso();
+      // Weekly report photos go to the Progress Gallery with the report: each Drive photo is published first;
+      // a photo that cannot be published is left out of the portal copy (it would not display).
+      const shown: ReturnType<typeof galleryPhotosOf> = [];
+      for (const ph of galleryPhotosOf(r)) {
+        try {
+          await setDrivePublication(ph.fileId, true, user.name);
+          shown.push(ph);
+        } catch {
+          /* not a Drive record the app can publish: skipped */
+        }
+      }
+      // photos of the copy being replaced that this version no longer includes
+      const prevIds = await portalCopyPhotoIds();
+      const dropped = prevIds.filter((id) => !shown.some((p) => p.fileId === id));
       // A copy of this period published from the earlier report format is archived first (kept, read-only)
       const earlier = reports.find((x) => x.id === portalReportId(r) && x.status === 'published');
       if (earlier) await actions.setReportPublishing(earlier.id, 'archived');
@@ -483,8 +519,9 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
         publishedBy: user.name,
         periodStart: r.periodStart,
         periodEnd: r.periodEnd,
-        content: sanitizeReport(asProjectReport(r, frozen)),
+        content: { ...sanitizeReport(asProjectReport(r, frozen)), ...(shown.length ? { photos: shown } : {}) },
       });
+      if (dropped.length) await withdrawPhotos(dropped);
       await write(stamp('Published to the client portal', { publishedAt: at, publishedBy: user.name }), 'Published to the client portal (client-safe version).');
     } catch (e) {
       setMsg({ kind: 'error', text: `Not published: ${e instanceof Error ? e.message : 'the database refused the change'}.` });
@@ -496,10 +533,13 @@ const ReportEditor: React.FC<{ id: string; back: string }> = ({ id, back }) => {
     setModal('');
     setBusy('publish');
     try {
+      const copyIds = await portalCopyPhotoIds();
       await portalStore.remove(portalReportId(r));
+      const failed = await withdrawPhotos(copyIds);
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { publishedAt: _a, publishedBy: _b, ...rest } = stamp('Removed from the client portal');
-      await write(rest as NarrativeReport, 'Removed from the client portal. The report stays in the archive.');
+      const ok = await write(rest as NarrativeReport, 'Removed from the client portal. The report stays in the archive.');
+      if (ok && failed) setMsg({ kind: 'warn', text: `Removed from the client portal. ${failed} ${failed === 1 ? 'photo' : 'photos'} could not be made private again — an administrator can do it in Client Portal Management.` });
     } catch (e) {
       setMsg({ kind: 'error', text: `Not removed: ${e instanceof Error ? e.message : 'the database refused the change'}.` });
     }

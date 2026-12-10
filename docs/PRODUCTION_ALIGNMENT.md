@@ -112,6 +112,10 @@ Nothing is invented. A missing value is shown as **"Awaiting Information"**. Cha
 * No button is needed. *Update now* forces an immediate refresh.
 * The client copy leaves out editor names, internal remarks and notes.
 
+On the client portal the published copy appears on the single **Production & Content** page (section *Production & construction alignment*, address `#/portal/production/alignment`), together with the upcoming shoots announcement, the calendar and the episode library.
+
+**Cast reminders** (tab *Cast reminders*): automatic emails to the cast of confirmed shoots 30, 14, 7 and 3 days before — see `docs/CAST_REMINDERS.md`.
+
 Production advisories also appear in the internal **notification center** for directors, managers and the production team.
 
 ## Before using it

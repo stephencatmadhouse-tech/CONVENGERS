@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Client portal — PROGRESS GALLERY. Published progress photographs plus the photos attached to
- * published production / educational events. Filters: construction phase (journey stage), month,
+ * published production / educational events and the photos of published weekly reports (published
+ * with the report by a manager — never automatically on upload). Filters: construction phase (journey stage), month,
  * category and project activity. Before & after: the earliest and latest published photo of each stage.
  * Nothing is generated: every image is a published record.
  */
@@ -28,9 +29,10 @@ export interface GalleryPhoto {
 }
 
 const PRODUCTION_CAT = 'Educational & production';
+const WEEKLY_CAT = 'Weekly site photos';
 
 /** Every published photo, newest first. */
-export function galleryPhotos(photos: PortalRecord[], events: PortalRecord[], snap?: PortalSnapshot): GalleryPhoto[] {
+export function galleryPhotos(photos: PortalRecord[], events: PortalRecord[], snap?: PortalSnapshot, reports: PortalRecord[] = []): GalleryPhoto[] {
   const stages = snap?.journey?.stages || [];
   const stageOf = (d: string, explicit?: string) =>
     explicit || stages.find((s) => s.start && s.finish && d >= s.start && d <= (s.actualFinish || s.finish))?.id;
@@ -55,11 +57,32 @@ export function galleryPhotos(photos: PortalRecord[], events: PortalRecord[], sn
           : null
       )
     );
+  // Weekly report photos (the same Drive photo published twice is shown once)
+  const seen = new Set(out.map((p) => p.url));
+  reports
+    .filter((r) => r.kind === 'report' && r.content?.type === 'weekly')
+    .forEach((r) =>
+      (r.content?.photos || []).forEach((ph: { fileId: string; url: string; caption?: string; date: string; activity?: string }, i: number) => {
+        if (!ph?.url || seen.has(ph.url)) return;
+        seen.add(ph.url);
+        const st = stageOf(ph.date || '');
+        out.push({
+          id: `${r.id}:${i}`,
+          url: ph.url,
+          title: ph.activity || r.content.title || r.title,
+          date: ph.date || r.content.periodEnd,
+          category: WEEKLY_CAT,
+          ...(ph.caption ? { caption: ph.caption } : {}),
+          ...(st ? { stageId: st } : {}),
+          ...(ph.activity ? { activity: ph.activity } : {}),
+        });
+      })
+    );
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
 }
 
-export const ProgressGallery: React.FC<{ photos: PortalRecord[]; events?: PortalRecord[]; snap?: PortalSnapshot }> = ({ photos, events = [], snap }) => {
-  const all = useMemo(() => galleryPhotos(photos, events, snap), [photos, events, snap]);
+export const ProgressGallery: React.FC<{ photos: PortalRecord[]; events?: PortalRecord[]; snap?: PortalSnapshot; reports?: PortalRecord[] }> = ({ photos, events = [], snap, reports = [] }) => {
+  const all = useMemo(() => galleryPhotos(photos, events, snap, reports), [photos, events, snap, reports]);
   const stages = useMemo(() => [...(snap?.journey?.stages || [])].sort((a, b) => a.index - b.index), [snap]);
   const stageName = new Map(stages.map((s) => [s.id, s.name]));
   const [stage, setStage] = useState('');

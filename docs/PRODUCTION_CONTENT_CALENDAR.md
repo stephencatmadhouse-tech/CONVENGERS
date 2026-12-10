@@ -4,7 +4,7 @@
 
 This calendar replaces the earlier Production Calendar. It is **for production planning, not construction monitoring.** Directors, the production team, actors and actresses use it to anticipate shoots months ahead, confirm availability and coordinate.
 
-* **Client portal → Production & Content Calendar.** Signed-in stakeholders, owners, executives and talent see the full calendar. The public sees published events only, with no people.
+* **Client portal → Production & Content (calendar section).** Signed-in stakeholders, owners, executives and talent see the full calendar. The public sees published events only, with no people.
 * **Internal app → Production → Production & Content Calendar**, with five tabs:
   * **Calendar**: the same view, on live data, with actions;
   * **Manage Events**: create, edit and publish events;
@@ -95,6 +95,8 @@ Only six categories appear, each with its own colour:
 2. In **Talent & Availability → Characters, actors and actress accounts**, enter the actor's name and **the same sign-in email** for their character.
 
 They then see their schedule and can answer. The security rules only let them read the characters linked to their email and write answers for those characters.
+
+The same email receives the automatic **shoot reminder emails** 30, 14, 7 and 3 days before each confirmed shoot (see `docs/CAST_REMINDERS.md`). An email is enough for reminders; the account and role are only needed to answer in the portal.
 
 ## Calendar views and tools
 

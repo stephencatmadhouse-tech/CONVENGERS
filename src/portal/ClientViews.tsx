@@ -9,7 +9,8 @@
  * functions as the internal Command Center at the time of publication.
  */
 
-import { UpcomingSchedule } from './ProductionCalendar.tsx';
+import { Workstreams } from './Workstreams.tsx';
+import { galleryPhotos } from './Gallery.tsx';
 import React, { useMemo, useState } from 'react';
 import {
   Home,
@@ -125,7 +126,7 @@ const MiniList: React.FC<{ items: PortalActivity[] | { name: string; finish?: st
   );
 
 // ======================= A. PROJECT OVERVIEW =======================
-export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, considerations, photos, go, events }) => {
+export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, considerations, photos, reports, go, events, portalItems }) => {
   if (!snap) return <NoSnapshot />;
   const st = scheduleStatus(snap.status);
   const forecast = forecastOf(snap);
@@ -145,7 +146,7 @@ export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, co
   const lastDone = [...msDone].sort((a, b) => (b.actual || b.target || '').localeCompare(a.actual || a.target || ''))[0];
   // current phase: the journey stage under way, or the phase with work in progress
   const phaseNow = cur?.name || snap.phases.filter((p) => p.actual > 0 && p.actual < 100).sort((a, b) => b.actual - a.actual)[0]?.label;
-  const recentPhotos = photos.slice(0, 4);
+  const recentPhotos = galleryPhotos(photos, events || [], snap, reports).slice(0, 8);
 
   return (
     <div className="cx">
@@ -199,43 +200,27 @@ export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, co
         </dl>
       </section>
 
-      <UpcomingSchedule events={events} snap={snap} go={go} />
-
-      <section className="cx-big3">
-        <div className="cx-card cx-progress">
-          <Ring value={snap.actualPct} planned={snap.plannedPct} />
-          <div className="cx-progress-b">
-            <div className="cx-label">Overall construction progress</div>
-            <div className="cx-big">{snap.actualPct.toFixed(1)}%</div>
-            <p className="cx-muted">
-              of the construction work is complete. The plan for {fmtDate(snap.asOf)} is {snap.plannedPct.toFixed(1)}% (marked on the ring).
-            </p>
-            <button type="button" className="cx-link" onClick={() => go('progress')}>
-              See progress by category <ArrowRight size={14} aria-hidden />
-            </button>
-          </div>
-        </div>
-        <div className={`cx-card cx-status ${st.tone}`}>
-          <div className="cx-label">Schedule status</div>
-          <div className="cx-status-v">
-            <st.Icon size={22} aria-hidden /> {st.label}
-          </div>
-          <p className="cx-muted">{snap.statusNote}</p>
-        </div>
-        <div className="cx-card">
-          <div className="cx-label">Estimated project completion</div>
-          <div className="cx-big sm">{forecast ? fmtDate(forecast) : PENDING}</div>
-          <p className="cx-muted">
-            {forecast && snap.targetCompletion
-              ? lateBy > 0
-                ? `${lateBy} day${lateBy === 1 ? '' : 's'} later than the original target of ${fmtDate(snap.targetCompletion)}.`
-                : lateBy < 0
-                  ? `${-lateBy} day${lateBy === -1 ? '' : 's'} ahead of the original target of ${fmtDate(snap.targetCompletion)}.`
-                  : `On the original target date.`
-              : 'The project team will confirm the completion date.'}
-          </p>
-        </div>
-      </section>
+      <Workstreams
+        snap={snap}
+        status={st}
+        forecast={forecast}
+        ring={<Ring value={snap.actualPct} planned={snap.plannedPct} />}
+        completionNote={
+          forecast && snap.targetCompletion
+            ? lateBy > 0
+              ? `${lateBy} day${lateBy === 1 ? '' : 's'} later than the original target of ${fmtDate(snap.targetCompletion)}.`
+              : lateBy < 0
+                ? `${-lateBy} day${lateBy === -1 ? '' : 's'} ahead of the original target of ${fmtDate(snap.targetCompletion)}.`
+                : 'On the original target date.'
+            : 'The project team will confirm the completion date.'
+        }
+        statusNote={snap.statusNote}
+        reports={reports}
+        photos={photos}
+        events={events}
+        portalItems={portalItems}
+        go={go}
+      />
 
       <section className="cx-three">
         <div className="cx-card">
@@ -338,8 +323,8 @@ export const ClientOverview: React.FC<ClientCtx> = ({ snap, snapRec, updates, co
           {recentPhotos.length ? (
             <div className="cx-thumbs cx-thumbs-4">
               {recentPhotos.map((p) => (
-                <button key={p.id} type="button" onClick={() => go('gallery')} title={`${p.title} · ${fmtDate(p.content?.date)}`}>
-                  <SecureImg src={p.content.url} alt={p.title} loading="lazy" />
+                <button key={p.id} type="button" onClick={() => go('gallery')} title={`${p.title} · ${fmtDate(p.date)}`}>
+                  <SecureImg src={p.url} alt={p.title} loading="lazy" />
                 </button>
               ))}
             </div>

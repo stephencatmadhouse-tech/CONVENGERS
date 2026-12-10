@@ -1520,3 +1520,18 @@ html:not([data-eff='dark']) .cv-nav-badge {
   background: #E0213B;
   box-shadow: 0 0 0 2px var(--sb-bg);
 }
+
+/* ---------- Cast reminders (Production Alignment → Cast reminders) ---------- */
+.cr { display: grid; gap: 16px; }
+.cr-sec { padding: 18px 20px; }
+.cr-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.cr-h h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.cr-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.cr-table td { vertical-align: top; }
+.cr-st { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--cv-surface-2, #eef1f6); color: var(--cv-text-2, #475467); white-space: nowrap; }
+.cr-st.sent { background: #dcfce7; color: #166534; }
+.cr-st.due { background: #fef3c7; color: #92400e; }
+.cr-st.scheduled { background: #e0ecff; color: #1d4ed8; }
+.cr-st.failed { background: #fee2e2; color: #991b1b; white-space: normal; }
+.cr-miss { color: #b45309; font-size: 12px; font-weight: 600; }

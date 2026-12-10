@@ -372,6 +372,8 @@ export interface PortalReport {
   milestones: PortalReportRow[];
   next: PortalReportRow[];
   phases?: { label: string; actual: number; planned: number }[];
+  /** Weekly reports: the report's photos, published to the Progress Gallery with it. */
+  photos?: { fileId: string; url: string; caption: string; date: string; activity?: string }[];
 }
 
 export interface PortalReportRow {

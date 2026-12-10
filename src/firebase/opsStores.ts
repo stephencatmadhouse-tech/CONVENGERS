@@ -26,6 +26,7 @@ import {
   Character,
 } from '../types/index.ts';
 import { PUBLIC_PORTAL_KINDS, type PortalRecord } from '../domain/portal.ts';
+import type { CastReminderLog } from '../domain/castReminders.ts';
 import type { ClientConfigDoc } from '../domain/journey.ts';
 import type { NarrativeReport, NarrativeSchedule } from '../domain/narrative.ts';
 
@@ -55,6 +56,9 @@ export const episodeProductionStore = new CollectionStore<EpisodeProduction>('ep
 export const availabilityStore = new CollectionStore<AvailabilityResponse>('availability', (a, b) => b.at.localeCompare(a.at));
 /** Character records — used here only to save the actor / actress details (managers). */
 export const characterStore = new CollectionStore<Character>('characters', (a, b) => a.name.localeCompare(b.name));
+
+/** Cast shoot reminder log (server writes; managers read). */
+export const castReminderLogStore = new CollectionStore<CastReminderLog>('castReminders', byDateDesc('lastAttemptAt'));
 
 const talentCache = new Map<string, { characters: CollectionStore<Character>; answers: CollectionStore<AvailabilityResponse> }>();
 /** Actor / actress: the characters linked to their email and their own answers (separate queries the rules can prove). */

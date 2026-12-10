@@ -26,6 +26,7 @@ import '../portal/mobile.css';
 import { useCommand } from './context.tsx';
 import { SECTIONS, NAV_GROUPS, renderSectionBody, resolveSection, canOpenSection, type SlideKey } from './Shell.tsx';
 import { ProductionPortalSync } from './ProductionAlignmentAdmin.tsx';
+import { CastReminderTick } from './CastReminders.tsx';
 import { SYNC_LABEL } from './ui.tsx';
 import { NotificationBell } from './Notifications.tsx';
 import { CommandCenter, useManagementActions } from './CommandCenter.tsx';
@@ -126,6 +127,7 @@ export const MobileShell: React.FC<{ renderSlide: (k: SlideKey) => React.ReactNo
       )}
 
       <ProductionPortalSync />
+      <CastReminderTick />
       <main className="mb-main" ref={mainRef}>
         {section.id === 'command' && (!tab || tab.id === 'overview') ? (
           <CommandCenter />

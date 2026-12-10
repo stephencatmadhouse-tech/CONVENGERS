@@ -190,7 +190,7 @@ export const PublishBar: React.FC<{ p: PortalProduction }> = ({ p }) => {
         <span className="pc-dim"> · Public on the client portal (actor availability and crew confirmations are left out). Published and updated automatically whenever a director, manager or administrator has the app open.</span>
       </div>
       <div className="pa-pub-a">
-        <a className="pa-btn sm ghost" href="#/portal/production" target="_blank" rel="noreferrer">
+        <a className="pa-btn sm ghost" href="#/portal/production/alignment" target="_blank" rel="noreferrer">
           <ExternalLink size={14} aria-hidden /> Stakeholder view
         </a>
         {isManager && (

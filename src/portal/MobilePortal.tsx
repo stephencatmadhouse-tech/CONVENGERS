@@ -8,9 +8,7 @@
  * It reads exactly the same published records as the desktop portal.
  */
 
-import { CalendarPage, UpcomingSchedule } from './ProductionCalendar.tsx';
-import { ProductionAlignmentPage } from './ProductionAlignment.tsx';
-import { EducationalPortal } from './EducationalPortal.tsx';
+import { UpcomingSchedule } from './ProductionCalendar.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Home,
@@ -18,7 +16,6 @@ import {
   Box,
   Megaphone,
   FileDown,
-  CalendarDays,
   Menu,
   Bell,
   X,
@@ -51,7 +48,7 @@ const BOTTOM = [
   { id: 'overview', label: 'Home', icon: Home },
   { id: 'progress', label: 'Progress', icon: HardHat },
   { id: 'journey', label: '3D Journey', icon: Box },
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'production', label: 'Production', icon: Clapperboard },
   { id: 'updates', label: 'Updates', icon: Megaphone },
 ];
 
@@ -65,6 +62,7 @@ interface Props {
   ctx: ClientCtx;
   renderReport: () => React.ReactNode;
   renderGallery: () => React.ReactNode;
+  renderProduction: () => React.ReactNode;
   loading: boolean;
   unavailable: string | null;
 }
@@ -101,7 +99,7 @@ function readSeen(): string {
   }
 }
 
-export const MobilePortal: React.FC<Props> = ({ user, authReady, onLogin, tab, navTab, reportView, ctx, renderReport, renderGallery, loading, unavailable }) => {
+export const MobilePortal: React.FC<Props> = ({ user, authReady, onLogin, tab, navTab, reportView, ctx, renderReport, renderGallery, renderProduction, loading, unavailable }) => {
   const [menu, setMenu] = useState(false);
   const [news, setNews] = useState(false);
   const [seen, setSeen] = useState(readSeen);
@@ -141,12 +139,8 @@ export const MobilePortal: React.FC<Props> = ({ user, authReady, onLogin, tab, n
     ctx.snap?.journey ? <JourneyViewer journey={ctx.snap.journey} photos={ctx.photos} asOf={`status as of ${fmtDate(ctx.snap.asOf)}`} /> : <NoSnapshot />
   ) : tab === 'timeline' ? (
     <ClientTimeline {...ctx} />
-  ) : tab === 'calendar' ? (
-    <CalendarPage events={ctx.events || []} user={user} fullItems={ctx.portalItems} onLogin={onLogin} />
-  ) : tab === 'edu' ? (
-    <EducationalPortal user={user} fullItems={ctx.portalItems} onLogin={onLogin} go={ctx.go} />
   ) : tab === 'production' ? (
-    <ProductionAlignmentPage audience={audience} fullItems={ctx.portalItems} onLogin={onLogin} compact />
+    renderProduction()
   ) : tab === 'gallery' ? (
     renderGallery()
   ) : tab === 'updates' ? (
@@ -196,11 +190,8 @@ export const MobilePortal: React.FC<Props> = ({ user, authReady, onLogin, tab, n
       {menu && (
         <Sheet title="Menu" onClose={() => setMenu(false)}>
           <div className="mb-menu">
-            <button type="button" onClick={() => ctx.go('edu')}>
-              <BookOpen size={20} aria-hidden /> Educational Content
-            </button>
-            <button type="button" onClick={() => ctx.go('production')}>
-              <Clapperboard size={20} aria-hidden /> Production Alignment
+            <button type="button" onClick={() => ctx.go('production', 'library')}>
+              <BookOpen size={20} aria-hidden /> Episode library
             </button>
             <button type="button" onClick={() => ctx.go('documents')}>
               <FileDown size={20} aria-hidden /> Documents &amp; Reports

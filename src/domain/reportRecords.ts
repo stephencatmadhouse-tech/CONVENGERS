@@ -11,6 +11,7 @@
 
 import type { ProjectReport, ReportNarrative } from '../types/index.ts';
 import type { NarrativeReport, NarrativeVersion, SectionKey } from './narrative.ts';
+import type { PortalReport } from './portal.ts';
 import { monthlyReportId, weeklyReportId, type ReportContent } from './reports.ts';
 import { fmtRange, monthLabel } from './dates.ts';
 
@@ -103,4 +104,32 @@ export function reviseReport(r: NarrativeReport, by: string, reason: string, now
     updatedAt: now,
     updatedBy: by,
   };
+}
+
+/** A photo of a published weekly report, as the client portal shows it. */
+export type PortalReportPhoto = NonNullable<PortalReport['photos']>[number];
+
+/**
+ * Photos a weekly report publishes to the Progress Gallery: the photos the
+ * report includes (chosen and captioned in the report, approved with it).
+ * Monthly and other reports publish no photos.
+ */
+export function galleryPhotosOf(r: Pick<NarrativeReport, 'type' | 'photos'>): PortalReportPhoto[] {
+  if (r.type !== 'weekly') return [];
+  return (r.photos || [])
+    .filter((p) => p.include && p.fileId && p.url)
+    .map((p) => ({ fileId: p.fileId, url: p.url, caption: p.caption || '', date: p.date, ...(p.activity ? { activity: p.activity } : {}) }));
+}
+
+/**
+ * Drive files to make private again when a report leaves the portal (or stops
+ * including them): those not still shown by another published report or a
+ * published photo publication.
+ */
+export function photosToWithdraw(
+  ids: string[],
+  others: { publishedReports: Pick<NarrativeReport, 'type' | 'photos'>[]; publishedPhotoFileIds: string[] }
+): string[] {
+  const still = new Set([...others.publishedReports.flatMap((x) => galleryPhotosOf(x).map((p) => p.fileId)), ...others.publishedPhotoFileIds]);
+  return [...new Set(ids)].filter((id) => !still.has(id));
 }

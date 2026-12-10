@@ -12,9 +12,7 @@
  *   project owner / executive / internal → + approved project documents
  */
 
-import { CalendarPage } from './ProductionCalendar.tsx';
-import { ProductionAlignmentPage } from './ProductionAlignment.tsx';
-import { EducationalPortal } from './EducationalPortal.tsx';
+import { ProductionHub } from './ProductionHub.tsx';
 import { clientEvents, recentUpdates, productionCategoryOf } from '../domain/productionCalendar.ts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BrandHeader } from '../components/BrandHeader.tsx';
@@ -38,9 +36,7 @@ import {
   ChartGantt,
   Flag,
   CalendarCheck,
-  CalendarDays,
   Clapperboard,
-  BookOpen,
   Images,
   MessageSquareWarning,
   FileDown,
@@ -57,9 +53,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   progress: HardHat,
   journey: Box,
   timeline: ChartGantt,
-  calendar: CalendarDays,
   production: Clapperboard,
-  edu: BookOpen,
   gallery: Images,
   updates: Megaphone,
   documents: FileDown,
@@ -71,9 +65,7 @@ const TABS = [
   { id: 'progress', label: 'Construction Progress' },
   { id: 'journey', label: '3D Construction Journey' },
   { id: 'timeline', label: 'Project Timeline' },
-  { id: 'calendar', label: 'Production & Content Calendar' },
-  { id: 'production', label: 'Production Alignment' },
-  { id: 'edu', label: 'Educational Content' },
+  { id: 'production', label: 'Production & Content' },
   { id: 'gallery', label: 'Progress Gallery' },
   { id: 'updates', label: 'Updates & Announcements' },
   { id: 'documents', label: 'Documents & Reports' },
@@ -86,6 +78,9 @@ const TAB_ALIAS: Record<string, string> = {
   reports: 'documents',
   monthly: 'documents',
   weekly: 'updates',
+  // the production pages were merged into one (each opens at its own section)
+  calendar: 'production',
+  edu: 'production',
 };
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
@@ -122,6 +117,8 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
   // weekly / monthly report pages are opened from Updates and Documents
   const reportView = (rawTab === 'weekly' || rawTab === 'monthly') && !!param ? rawTab : null;
   const tab = TABS.some((t) => t.id === rawTab) ? rawTab : TAB_ALIAS[rawTab] || 'overview';
+  // Production & Content: section to open (old #/portal/calendar and #/portal/edu addresses land on theirs)
+  const prodFocus = rawTab === 'calendar' ? 'calendar' : rawTab === 'edu' ? 'library' : tab === 'production' ? param : undefined;
   const navTab = reportView === 'weekly' ? 'updates' : reportView === 'monthly' ? 'documents' : tab;
 
   const byKind = useMemo(() => {
@@ -167,7 +164,8 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
         reportView={reportView}
         ctx={ctx}
         renderReport={() => <ReportsView {...ctx} type={reportView || 'weekly'} />}
-        renderGallery={() => <ProgressGallery photos={byKind.photos} events={byKind.events} snap={snap} />}
+        renderGallery={() => <ProgressGallery photos={byKind.photos} events={byKind.events} snap={snap} reports={byKind.reports} />}
+        renderProduction={() => <ProductionHub user={user} events={byKind.events} fullItems={portal.items} onLogin={onLogin} go={go} focus={prodFocus} compact />}
         loading={!portal.loaded}
         unavailable={unavailable}
       />
@@ -212,7 +210,7 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
             <button key={t.id} type="button" className={`pt-side-btn ${navTab === t.id ? 'on' : ''}`} onClick={() => go(t.id)} aria-current={navTab === t.id ? 'page' : undefined}>
               {React.createElement(TAB_ICONS[t.id], { size: 19, strokeWidth: 1.9, 'aria-hidden': true })}
               <span>{t.label}</span>
-              {t.id === 'calendar' && calUpdates > 0 && (
+              {t.id === 'production' && calUpdates > 0 && (
                 <span className="pt-nav-dot" title={`${calUpdates} recent schedule ${calUpdates === 1 ? 'update' : 'updates'}`}>
                   {calUpdates}
                 </span>
@@ -260,10 +258,8 @@ export const PortalApp: React.FC<{ user: User; authReady: boolean; onLogin: () =
                     <NoSnapshot />
                   ))}
                 {tab === 'timeline' && <ClientTimeline {...ctx} />}
-                {tab === 'calendar' && <CalendarPage events={byKind.events} user={user} fullItems={portal.items} onLogin={onLogin} />}
-                {tab === 'production' && <ProductionAlignmentPage audience={audience} fullItems={portal.items} onLogin={onLogin} />}
-                {tab === 'edu' && <EducationalPortal user={user} fullItems={portal.items} onLogin={onLogin} go={go} />}
-                {tab === 'gallery' && <ProgressGallery photos={byKind.photos} events={byKind.events} snap={snap} />}
+                {tab === 'production' && <ProductionHub user={user} events={byKind.events} fullItems={portal.items} onLogin={onLogin} go={go} focus={prodFocus} />}
+                {tab === 'gallery' && <ProgressGallery photos={byKind.photos} events={byKind.events} snap={snap} reports={byKind.reports} />}
                 {tab === 'updates' && <ClientUpdates {...ctx} />}
                 {tab === 'documents' && <ClientDocuments {...ctx} />}
               </>
